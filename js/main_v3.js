@@ -1502,9 +1502,14 @@ async function submitCartCheckout() {
   const combinedProductName = shoppingCart.map(item => `${item.name} (x${item.qty})`).join(', ');
   
   // Combine all details into the DB notes field
+  const orderDateObj = new Date();
+  const dateFormatted = orderDateObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const timeFormatted = orderDateObj.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+  const orderDateTimeStr = `${dateFormatted}, ${timeFormatted}`;
+
   let couponNote = couponInfo ? `\nCoupon Applied: ${couponInfo.code} (${couponInfo.discount_percent}% OFF, Saved ₹${discountAmount})` : '';
   let deliveryNote = isFreeDelivery ? `FREE (₹0 - Promo over ₹${FREE_DELIVERY_THRESHOLD}, Saved ₹${deliveryInfo.charge})` : `₹${deliveryInfo.charge}`;
-  const dbNotes = `Email: ${email}\nPincode: ${pincode}\nAddress: ${address}\nDelivery Zone: ${deliveryInfo.label}\nDelivery Charge: ${deliveryNote}\nEstimated: ${deliveryInfo.days} days${couponNote}\nNotes: ${notes}`;
+  const dbNotes = `Order Date & Time: ${orderDateTimeStr}\nEmail: ${email}\nPincode: ${pincode}\nAddress: ${address}\nDelivery Zone: ${deliveryInfo.label}\nDelivery Charge: ${deliveryNote}\nEstimated: ${deliveryInfo.days} days${couponNote}\nNotes: ${notes}`;
   
   try {
     // Save order as DRAFT — will become 'pending' only after WhatsApp confirmation
@@ -1514,7 +1519,8 @@ async function submitCartCheckout() {
       product_name: combinedProductName,
       amount: grandTotal,
       status: 'draft',
-      notes: dbNotes
+      notes: dbNotes,
+      created_at: orderDateObj.toISOString()
     });
     
     const orderId = (res && res.length > 0) ? res[0].id : 'NEW';
@@ -1531,12 +1537,13 @@ async function submitCartCheckout() {
     const E_WAVE = decodeURIComponent("%F0%9F%91%8B");
     const E_BOX = decodeURIComponent("%F0%9F%93%A6");
     const E_ID = decodeURIComponent("%F0%9F%86%94");
+    const E_CAL = decodeURIComponent("%F0%9F%93%85");
     const E_BAG = decodeURIComponent("%F0%9F%9B%8D%EF%B8%8F");
     const E_TADA = decodeURIComponent("%F0%9F%8E%89");
     let waNum = ((window._siteSettings || {}).whatsapp_number || '918320979383').toString().replace(/\D/g, '');
     if (waNum.startsWith('0')) waNum = waNum.substring(1);
     if (waNum.length === 10) waNum = '91' + waNum;
-    let msg = `Hi Crafted Core! ${E_WAVE}\n\nA new order has been placed + payment screenshot attached.\n\n${E_BOX} *ORDER DETAILS*\n━━━━━━━━━━━━━━━━━━\n${E_ID} *Order ID:* #${orderId}\n\n${E_BAG} *Items*\n`;
+    let msg = `Hi Crafted Core! ${E_WAVE}\n\nA new order has been placed + payment screenshot attached.\n\n${E_BOX} *ORDER DETAILS*\n━━━━━━━━━━━━━━━━━━\n${E_ID} *Order ID:* #${orderId}\n${E_CAL} *Date & Time:* ${orderDateTimeStr}\n\n${E_BAG} *Items*\n`;
     shoppingCart.forEach(item => {
       msg += `• ${item.qty} × ${item.name}\n`;
       if (item.size) msg += `  Size: ${item.size}\n`;

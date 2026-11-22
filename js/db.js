@@ -106,7 +106,10 @@ const Orders = {
       return d || [];
     } catch(e) { return []; }
   },
-  async create(o)     { return dbFetch('orders', { method: 'POST', body: JSON.stringify(o) }); },
+  async create(o)     {
+    if (!o.created_at) o.created_at = new Date().toISOString();
+    return dbFetch('orders', { method: 'POST', body: JSON.stringify(o) });
+  },
   async updateStatus(id, status) { return dbFetch(`orders?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); },
   async delete(id)    { return dbFetch(`orders?id=eq.${id}`, { method: 'DELETE' }); }
 };
