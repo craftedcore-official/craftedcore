@@ -193,10 +193,14 @@ async function uploadImage(file, onProgress) {
     xhr.onload = () => {
       try {
         const r = JSON.parse(xhr.responseText);
-        xhr.status === 200 ? resolve(r.secure_url) : reject(new Error(r.error?.message || 'Upload failed'));
-      } catch(e) { reject(new Error('Parse error')); }
+        if (xhr.status === 200 && r.secure_url) {
+          resolve(r.secure_url);
+        } else {
+          reject(new Error(r.error?.message || `Upload failed (Status ${xhr.status})`));
+        }
+      } catch(e) { reject(new Error(`Parse error (Status ${xhr.status})`)); }
     };
-    xhr.onerror = () => reject(new Error('Network error'));
+    xhr.onerror = () => reject(new Error('Network error (Cloudinary unreachable or blocked)'));
     xhr.send(fd);
   });
 }
