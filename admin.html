@@ -1337,8 +1337,12 @@ create table if not exists products (
   image_url text,
   wa_message text,
   is_featured boolean default false,
-  created_at timestamp with time zone default now()
+  created_at timestamp with time zone default now(),
+  sku text
 );
+
+-- Migration: add sku column if upgrading
+alter table products add column if not exists sku text;
 
 -- 2. CATEGORIES
 create table if not exists categories (
@@ -1558,19 +1562,27 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
       <div class="fg">
         <label>Product Image</label>
         <div class="img-upload" id="pUA" ondragover="onDrag(event,'pUA')" ondragleave="offDrag('pUA')" ondrop="onDropProd(event)">
-          <input type="file" id="pFile" accept="image/*" onchange="prodUpload(this.files[0])" />
+          <input type="file" id="pFile" accept="image/*" multiple onchange="handleProdFiles(this.files)" />
           <div class="up-icon" id="pUIcon">📸</div>
-          <div class="up-text" id="pUText">Click or drag product image</div>
+          <div class="up-text" id="pUText">Click or drag product images (multi-select supported)</div>
           <div class="prog-wrap" id="pPW"><div class="prog-bar" id="pPB"></div></div>
         </div>
         <input type="hidden" id="pImgUrl" />
-        <span class="url-tog" onclick="toggleEl('pUrlIn')">Or paste image URL</span>
+        <div style="display:flex;gap:.5rem;margin-top:.4rem;flex-wrap:wrap;align-items:center;">
+          <span class="url-tog" onclick="toggleEl('pUrlIn')">Or paste image URL</span>
+          <button type="button" class="btn" style="padding:0.25rem 0.6rem;font-size:0.75rem;background:linear-gradient(135deg,#f7971e,#ffd200);color:#000;font-weight:700;border:none;border-radius:6px;cursor:pointer;" onclick="document.getElementById('pFileQuick').click()">⚡ Quick Upload (No Crop)</button>
+          <input type="file" id="pFileQuick" accept="image/*" multiple style="display:none;" onchange="quickProdUpload(this.files)" />
+        </div>
         <input type="text" class="fctl" id="pUrlIn" placeholder="https://..." style="display:none;margin-top:.4rem;" onchange="previewProdUrl(this.value)" />
         <div id="pGallery" style="display:flex;gap:.5rem;margin-top:.5rem;overflow-x:auto;"></div>
       </div>
       <div class="fr2">
         <div class="fg"><label>Name *</label><input type="text" class="fctl" id="pName" placeholder="Custom Black Mug" /></div>
         <div class="fg"><label>Price (₹) *</label><input type="number" class="fctl" id="pPrice" placeholder="299" /></div>
+      </div>
+      <div class="fr2">
+        <div class="fg"><label>SKU</label><input type="text" class="fctl" id="pSku" placeholder="MUG-BLK-001" /></div>
+        <div class="fg"></div>
       </div>
       <div class="fg"><label>Category *</label><select class="fctl" id="pCat"><option value="">-- Select Category --</option></select></div>
       <div class="fg">
@@ -1984,7 +1996,7 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
 <!-- Image Cropper -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 
-<script src="js/db.js?v=89"></script>
+<script src="js/db.js?v=90"></script>
 <script>
 // ─── AUTH ────────────────────────────────────────────────────
 function getAdmPass() { 
@@ -2434,6 +2446,7 @@ function renderProds(ps) {
     <tr>
       <td><img class="thumb" src="${p.image_url ? p.image_url.split(',')[0] : ''}" alt="" onerror="this.style.background='var(--bg4)';this.src=''" /></td>
       <td><div class="prod-n">${p.name}</div><div class="prod-p">₹${p.price}${p.badge?` &nbsp;<span class="bdg bdg-cat">${p.badge}</span>`:''}</div></td>
+      <td style="font-family:monospace;font-size:.8rem;color:var(--text2);">${p.sku||'—'}</td>
       <td><span class="bdg bdg-cat">${p.category_name||p.category_slug||'—'}</span></td>
       <td>
         <label class="tog">
@@ -2448,12 +2461,12 @@ function renderProds(ps) {
     </tr>`).join('');
   document.getElementById('prodTbl').innerHTML = `
     <table>
-      <thead><tr><th>Image</th><th>Name / Badge</th><th>Category</th><th>Featured</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Image</th><th>Name / Badge</th><th>SKU</th><th>Category</th><th>Featured</th><th>Actions</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
 }
 
-function srchProds(q) { renderProds(_prods.filter(p => p.name.toLowerCase().includes(q.toLowerCase()))); }
+function srchProds(q) { const ql = q.toLowerCase(); renderProds(_prods.filter(p => p.name.toLowerCase().includes(ql) || (p.sku||'').toLowerCase().includes(ql))); }
 function filProds(s)  { renderProds(s ? _prods.filter(p => p.category_slug === s) : _prods); }
 
 async function togFeat(id, val) {
@@ -2464,7 +2477,7 @@ async function togFeat(id, val) {
 }
 
 function openProdModal() {
-  ['pmId','pName','pPrice','pBadge','pDesc','pWA','pImgUrl','pColors','pCustOptions','pInputFields','pTags','pSeoTitle','pSeoDesc','pSeoKw'].forEach(id => {
+  ['pmId','pName','pPrice','pBadge','pDesc','pWA','pImgUrl','pColors','pCustOptions','pInputFields','pTags','pSeoTitle','pSeoDesc','pSeoKw','pSku'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -2493,6 +2506,7 @@ function editProd(id) {
   document.getElementById('pWA').value = p.wa_message || '';
   document.getElementById('pImgUrl').value = p.image_url || '';
   document.getElementById('pFeat').checked = !!p.is_featured;
+  document.getElementById('pSku').value = p.sku || '';
 
   if (document.getElementById('pSeoTitle')) document.getElementById('pSeoTitle').value = '';
   if (document.getElementById('pSeoDesc')) document.getElementById('pSeoDesc').value = '';
@@ -2568,7 +2582,8 @@ async function saveProd() {
     customizations: JSON.stringify(cust),
     wa_message: document.getElementById('pWA').value.trim() || `Hi CraftedCore! I want to order: ${name}`,
     is_featured: document.getElementById('pFeat').checked,
-    image_url: document.getElementById('pImgUrl').value.trim() || null
+    image_url: document.getElementById('pImgUrl').value.trim() || null,
+    sku: document.getElementById('pSku').value.trim() || null
   };
 
   const btn = document.getElementById('savePBtn');
@@ -3392,7 +3407,7 @@ function changePw() {
 // ─── UPLOADS ─────────────────────────────────────────────────
 function onDrag(e, id)  { e.preventDefault(); document.getElementById(id).classList.add('drag'); }
 function offDrag(id)    { document.getElementById(id).classList.remove('drag'); }
-function onDropProd(e)  { e.preventDefault(); offDrag('pUA'); const f=e.dataTransfer.files[0]; if(f) prodUpload(f); }
+function onDropProd(e)  { e.preventDefault(); offDrag('pUA'); const files=e.dataTransfer.files; if(files.length) handleProdFiles(files); }
 function onDropHero(e)  { e.preventDefault(); offDrag('heroUA'); const f=e.dataTransfer.files[0]; if(f) heroUpload(f); }
 function onDropLogo(e)  { e.preventDefault(); offDrag('logoUA'); const f=e.dataTransfer.files[0]; if(f) logoUpload(f); }
 function onDropQR(e)    { e.preventDefault(); offDrag('qrUA'); const f=e.dataTransfer.files[0]; if(f) qrUpload(f); }
@@ -3535,6 +3550,10 @@ async function doCropAndUpload() {
         document.getElementById('pPW').style.display = 'none';
         renderPGallery();
         toast('✅ Image cropped & uploaded!', 'success');
+        // Process next file in queue if multi-crop
+        if (window._prodFileQueue && window._prodFileQueue.length > 0) {
+          setTimeout(() => prodUpload(window._prodFileQueue.shift()), 300);
+        }
       } catch(e) { console.error(e); document.getElementById('qoPW').style.display = 'none'; document.getElementById('cPW').style.display = 'none'; document.getElementById('pPW').style.display = 'none'; document.getElementById('heroPW').style.display = 'none'; document.getElementById('logoPW').style.display = 'none'; toast('❌ Upload failed', 'error'); }
     } else if (target === 'category') {
       const preview = document.getElementById('cPre');
@@ -3564,6 +3583,58 @@ async function doCropAndUpload() {
 
 function catUpload(file) { openCropModal(file, 'category'); }
 function prodUpload(file) { openCropModal(file, 'product'); }
+
+// Handle multiple file selection (opens crop for first, queues rest)
+function handleProdFiles(files) {
+  if (!files || !files.length) return;
+  if (files.length === 1) { prodUpload(files[0]); return; }
+  // Multiple files: ask user crop or quick
+  if (confirm('Multiple images selected (' + files.length + ').\n\nOK = ⚡ Quick Upload (no crop)\nCancel = Crop one by one')) {
+    quickProdUpload(files);
+  } else {
+    window._prodFileQueue = Array.from(files);
+    prodUpload(window._prodFileQueue.shift());
+  }
+}
+
+// Quick upload: skip crop, upload directly to Cloudinary
+async function quickProdUpload(files) {
+  if (!files || !files.length) return;
+  const pw = document.getElementById('pPW');
+  const pb = document.getElementById('pPB');
+  pw.style.display = 'block';
+  const total = files.length;
+  let done = 0;
+  let failed = 0;
+  for (const file of files) {
+    try {
+      pb.style.width = Math.round(done / total * 100) + '%';
+      document.getElementById('pUText').textContent = `⚡ Uploading ${done + 1}/${total}...`;
+      const url = await uploadImage(file, pct => {
+        const overall = Math.round((done + pct / 100) / total * 100);
+        pb.style.width = overall + '%';
+      });
+      let curr = document.getElementById('pImgUrl').value.split(',').filter(s=>s);
+      curr.push(url);
+      document.getElementById('pImgUrl').value = curr.join(',');
+      done++;
+    } catch(e) {
+      console.error('Quick upload failed for', file.name, e);
+      failed++;
+      done++;
+    }
+  }
+  pw.style.display = 'none';
+  pb.style.width = '0%';
+  document.getElementById('pUText').textContent = 'Click or drag product images (multi-select supported)';
+  renderPGallery();
+  if (failed > 0) {
+    toast(`⚡ ${done - failed}/${total} uploaded, ${failed} failed`, 'warning');
+  } else {
+    toast(`⚡ ${done} images uploaded!`, 'success');
+  }
+  document.getElementById('pFileQuick').value = '';
+}
 
 async function heroUpload(file) {
   if (!file) return;
