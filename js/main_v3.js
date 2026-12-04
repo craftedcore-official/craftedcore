@@ -388,7 +388,7 @@ function injectSEOData(products) {
     "description": p.description || p.name,
     "offers": {
       "@type": "Offer",
-      "url": window.location.href,
+      "url": (typeof productSlugUrl === 'function') ? (window.location.origin + productSlugUrl(p)) : window.location.href,
       "priceCurrency": "INR",
       "price": p.price,
       "availability": "https://schema.org/InStock"
@@ -459,10 +459,11 @@ async function loadDynamicCategories() {
 
   const catGridBoxes = document.getElementById('catGridBoxes');
   if (catGridBoxes) {
-    const urlParams = new URLSearchParams(window.location.search);
-    const activeCat = urlParams.get('category'); // No default
+    const activeCat = (typeof resolveCategorySlugFromLocation === 'function')
+      ? resolveCategorySlugFromLocation()
+      : new URLSearchParams(window.location.search).get('category');
 
-    const html = `<a href="products.html" class="category-card-box ${activeCat === 'all' ? 'active' : ''}" data-filter="all">
+    const html = `<a href="/products.html" class="category-card-box ${activeCat === 'all' ? 'active' : ''}" data-filter="all">
         <div class="cat-icon">🌟</div>
         <div class="cat-name">All Products</div>
       </a>` 
@@ -471,7 +472,8 @@ async function loadDynamicCategories() {
           if (icon.startsWith('http')) {
             icon = `<img src="${icon}" />`;
           }
-          return `<a href="category.html?slug=${c.slug}" class="category-card-box ${activeCat === c.slug ? 'active' : ''}" data-filter="${c.slug}">
+          const catHref = (typeof categorySlugUrl === 'function') ? categorySlugUrl(c.slug) : `/category/${encodeURIComponent(c.slug)}`;
+          return `<a href="${catHref}" class="category-card-box ${activeCat === c.slug ? 'active' : ''}" data-filter="${c.slug}">
             <div class="cat-icon">${icon}</div>
             <div class="cat-name">${c.name}</div>
           </a>`;
@@ -482,8 +484,11 @@ async function loadDynamicCategories() {
   // Update footer categories
   const footerCatList = document.getElementById('footer-categories-list');
   if (footerCatList && cats.length > 0) {
-    const html = `<li><a href="products.html">All Products</a></li>` 
-      + cats.map(c => `<li><a href="category.html?slug=${c.slug}">${c.name}</a></li>`).join('');
+    const html = `<li><a href="/products.html">All Products</a></li>` 
+      + cats.map(c => {
+          const catHref = (typeof categorySlugUrl === 'function') ? categorySlugUrl(c.slug) : `/category/${encodeURIComponent(c.slug)}`;
+          return `<li><a href="${catHref}">${c.name}</a></li>`;
+        }).join('');
     footerCatList.innerHTML = html;
   }
 
@@ -497,7 +502,8 @@ async function loadDynamicCategories() {
       } else {
         visualHtml = `<div class="cat-card-emoji">${c.emoji || '📦'}</div>`;
       }
-      return `<a href="category.html?slug=${c.slug}" class="cat-card">
+      const catHref = (typeof categorySlugUrl === 'function') ? categorySlugUrl(c.slug) : `/category/${encodeURIComponent(c.slug)}`;
+      return `<a href="${catHref}" class="cat-card">
         ${visualHtml}
         <div class="cat-card-name">${c.name}</div>
       </a>`;
@@ -508,14 +514,14 @@ async function loadDynamicCategories() {
       allCards = cats.map(c => buildCatCard(c));
     } else {
       // Fallback if no categories exist
-      allCards.push(`<a href="products.html" class="cat-card">
+      allCards.push(`<a href="/products.html" class="cat-card">
         <div class="cat-card-emoji">✨</div>
-        <div class="cat-card-name">Custom Design</div>
+        <div class="cat-name">Custom Design</div>
       </a>`);
     }
     
     // Add "View All" card
-    allCards.push(`<a href="products.html" class="cat-card">
+    allCards.push(`<a href="/products.html" class="cat-card">
       <div class="cat-card-emoji" style="border-color: var(--gold); box-shadow: 0 0 20px rgba(212,175,55,0.15);">🛍️</div>
       <div class="cat-card-name">View All</div>
     </a>`);
@@ -703,7 +709,7 @@ async function openQuickView(id) {
     if (qbC) qbC.style.display = 'none';
   }
   
-  document.getElementById('qvImg').src = p.image_url ? p.image_url.split(',')[0] : 'images/product_mug.jpg';
+  document.getElementById('qvImg').src = p.image_url ? p.image_url.split(',')[0] : '/images/product_mug.jpg';
   document.getElementById('qvName').textContent = p.name;
   document.getElementById('qvDesc').textContent = p.description || '';
   document.getElementById('qvPrice').textContent = `₹${p.price}`;
@@ -1038,7 +1044,7 @@ function updateCartUI() {
 
     html += `
       <div class="cart-item">
-        <img src="${item.img || 'images/product_mug.jpg'}" class="cart-item-img" alt="${item.name}" />
+        <img src="${item.img || '/images/product_mug.jpg'}" class="cart-item-img" alt="${item.name}" />
         <div class="cart-item-details">
           <div class="cart-item-title">${item.name}</div>
           ${optionsHtml}
@@ -1549,9 +1555,12 @@ async function submitCartCheckout() {
       if (item.size) msg += `  Size: ${item.size}\n`;
       if (item.color) msg += `  Color: ${item.color}\n`;
       if (item.custs && item.custs.length > 0) msg += `  Cust: ${item.custs.join(', ')}\n`;
-      const siteBase = window.location.origin + window.location.pathname.replace(/[^\/]*$/, '');
+      const prodRelPath = (typeof productSlugUrl === 'function')
+        ? productSlugUrl({ id: item.id, name: item.name })
+        : `/product.html?id=${item.id}`;
+      const prodFullUrl = window.location.origin.startsWith('http') ? (window.location.origin + prodRelPath) : prodRelPath;
       const E_LINK = decodeURIComponent("%F0%9F%94%97");
-      msg += `  ${E_LINK} Product: ${siteBase}product.html?id=${item.id}\n`;
+      msg += `  ${E_LINK} Product: ${prodFullUrl}\n`;
       msg += `  Item Total: ₹${item.price * item.qty}\n\n`;
     });
     
@@ -1836,7 +1845,7 @@ function injectNavbarModals() {
       <div class="account-modal" id="accountModal">
         <div class="account-modal-header">
           <div class="account-avatar">
-            <img src="images/help-support-icon.png" alt="Help &amp; Support" width="22" height="22" style="filter: brightness(0) invert(1); opacity: 0.9;" />
+            <img src="/images/help-support-icon.png" alt="Help &amp; Support" width="22" height="22" style="filter: brightness(0) invert(1); opacity: 0.9;" />
           </div>
           <div style="flex:1;">
             <div class="account-modal-title">Help & Support</div>
@@ -1861,7 +1870,7 @@ function injectNavbarModals() {
             </div>
             <span class="account-item-arrow">›</span>
           </a>
-          <a href="customize-yours-now.html" class="account-link-item">
+          <a href="/customize-yours-now.html" class="account-link-item">
             <span class="account-item-icon">🎨</span>
             <div class="account-item-info">
               <div class="account-item-title">Custom Order Request</div>
@@ -1869,7 +1878,7 @@ function injectNavbarModals() {
             </div>
             <span class="account-item-arrow">›</span>
           </a>
-          <a href="faq.html" class="account-link-item">
+          <a href="/faq.html" class="account-link-item">
             <span class="account-item-icon">❓</span>
             <div class="account-item-info">
               <div class="account-item-title">FAQs & Policies</div>
@@ -1977,9 +1986,10 @@ async function handleSearchInput(val) {
   let html = `<div class="search-results-count">${matches.length} product${matches.length > 1 ? 's' : ''} found</div>`;
   html += '<div class="search-results-grid">';
   matches.slice(0, 10).forEach(p => {
-    const img = p.image_url ? p.image_url.split(',')[0].trim() : 'images/product_mug.jpg';
+    const img = p.image_url ? p.image_url.split(',')[0].trim() : '/images/product_mug.jpg';
+    const pHref = (typeof productSlugUrl === 'function') ? productSlugUrl(p) : `/product.html?id=${p.id}`;
     html += `
-      <a href="product.html?id=${p.id}" class="search-result-card" onclick="closeSearchModal()">
+      <a href="${pHref}" class="search-result-card" onclick="closeSearchModal()">
         <img src="${img}" alt="${escapeHtml(p.name)}" class="search-result-img" />
         <div class="search-result-details">
           <div class="search-result-cat">${p.category_name || 'Personalized Gift'}</div>
@@ -1991,7 +2001,7 @@ async function handleSearchInput(val) {
   });
   html += '</div>';
   if (matches.length > 10) {
-    html += `<div style="text-align:center;margin-top:1rem;"><a href="products.html" class="btn btn-outline" style="font-size:0.85rem;padding:0.5rem 1rem;">View All Products (${matches.length})</a></div>`;
+    html += `<div style="text-align:center;margin-top:1rem;"><a href="/products.html" class="btn btn-outline" style="font-size:0.85rem;padding:0.5rem 1rem;">View All Products (${matches.length})</a></div>`;
   }
   container.innerHTML = html;
 }

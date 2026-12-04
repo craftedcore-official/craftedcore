@@ -2052,7 +2052,7 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
 <!-- Image Cropper -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 
-<script src="js/db.js?v=96"></script>
+<script src="js/db.js?v=97"></script>
 <script>
 // ─── AUTH ────────────────────────────────────────────────────
 function getAdmPass() { 
@@ -5708,16 +5708,17 @@ async function openSitemapModal() {
       xml += `  <url>\n    <loc>${p.loc}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${p.freq}</changefreq>\n    <priority>${p.priority}</priority>\n  </url>\n`;
     });
 
-    // Category pages
+    // Category pages (clean SEO URLs)
     (cats || []).forEach(c => {
       if (c.slug) {
-        xml += `  <url>\n    <loc>https://craftedcore.in/category.html?slug=${encodeURIComponent(c.slug)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.85</priority>\n  </url>\n`;
+        xml += `  <url>\n    <loc>https://craftedcore.in/category/${encodeURIComponent(c.slug)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.85</priority>\n  </url>\n`;
       }
     });
 
-    // Product pages
+    // Product pages (clean slug SEO URLs)
     prods.forEach(p => {
-      xml += `  <url>\n    <loc>https://craftedcore.in/product.html?id=${p.id}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
+      const pSlug = String(p.name || 'product').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').substring(0, 70) || 'product';
+      xml += `  <url>\n    <loc>https://craftedcore.in/product/${pSlug}-${p.id}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
     });
 
     xml += `</urlset>`;

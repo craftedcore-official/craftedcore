@@ -205,9 +205,56 @@ async function uploadImage(file, onProgress) {
   });
 }
 
+// ── Clean SEO URL Helpers ─────────────────────────────────────
+function slugifySeoName(name) {
+  return String(name || 'product')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .substring(0, 70) || 'product';
+}
+
+function productSlugUrl(p) {
+  if (!p || !p.id) return '/products.html';
+  const slug = slugifySeoName(p.name);
+  if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
+    return `product.html?id=${p.id}`;
+  }
+  return `/product/${slug}-${p.id}`;
+}
+
+function categorySlugUrl(slug) {
+  if (!slug) return '/products.html';
+  const clean = encodeURIComponent(slug);
+  if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
+    return `category.html?slug=${clean}`;
+  }
+  return `/category/${clean}`;
+}
+
+function resolveProductIdFromLocation() {
+  if (typeof window === 'undefined') return '';
+  const params = new URLSearchParams(window.location.search);
+  const qId = params.get('id');
+  if (qId) return qId;
+  const m = window.location.pathname.match(/\/product\/(?:.*-)?(\d+)\/?$/);
+  return m ? m[1] : '';
+}
+
+function resolveCategorySlugFromLocation() {
+  if (typeof window === 'undefined') return '';
+  const params = new URLSearchParams(window.location.search);
+  const qSlug = params.get('slug') || params.get('category');
+  if (qSlug) return qSlug;
+  const m = window.location.pathname.match(/\/category\/([^\/]+)\/?$/);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
 // ── Product Card HTML Generator ───────────────────────────────
 function productCardHTML(p) {
   const safeName = (p.name || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+  const pHref = productSlugUrl(p);
   let tags = '';
   try {
     const cust = p.customizations ? JSON.parse(p.customizations) : {};
@@ -218,9 +265,9 @@ function productCardHTML(p) {
   <div class="product-card" data-category="${p.category_slug || 'all'}" data-tags="${tags}" id="prod-${p.id}">
     <div class="product-image-wrap">
       ${(p.badge && p.badge !== 'null' && p.badge.trim() !== '') ? `<span class="product-badge">${p.badge}</span>` : ''}
-      <a href="product.html?id=${p.id}" class="prod-img-link">
+      <a href="${pHref}" class="prod-img-link">
         ${(() => {
-           let imgs = p.image_url ? p.image_url.split(',').map(u => u.trim()) : ['images/product_mug.jpg'];
+           let imgs = p.image_url ? p.image_url.split(',').map(u => u.trim()) : ['/images/product_mug.jpg'];
            let out = `<img src="${imgs[0]}" alt="${safeName}" class="img-primary" loading="lazy"/>`;
            if (imgs.length > 1) {
              out += `<img src="${imgs[1]}" alt="${safeName}" class="img-secondary" loading="lazy"/>`;
@@ -235,7 +282,7 @@ function productCardHTML(p) {
       <div class="product-desc">${p.description || ''}</div>
       <div class="product-footer">
         <div class="product-price"><span class="from">From </span>₹${p.price}</div>
-        <a href="product.html?id=${p.id}" class="order-btn" style="text-decoration:none;">🛒 Add</a>
+        <a href="${pHref}" class="order-btn" style="text-decoration:none;">🛒 Add</a>
       </div>
     </div>
   </div>`;
@@ -285,11 +332,9 @@ async function applyDynamicSettings() {
         else if(path.includes('products.html')) key = 'page_products';
         else if(path.includes('about.html')) key = 'page_about';
         
-        // Product specific logic
-        if(path.includes('product.html')) {
-           const params = new URLSearchParams(window.location.search);
-           if(params.get('id')) key = 'prod_' + params.get('id');
-        }
+        // Product specific logic (supports /product.html?id=11 and /product/slug-11)
+        const pIdFromLoc = resolveProductIdFromLocation();
+        if (pIdFromLoc) key = 'prod_' + pIdFromLoc;
 
         if (key && seoDb[key]) {
                     const { title, desc, kw, img } = seoDb[key];
@@ -421,9 +466,8 @@ async function applyDynamicSettings() {
         else if (path === 'customize-yours-now') targetKey = 'page_customize';
         else if (path === 'about') targetKey = 'page_about';
         else if (path === 'faq') targetKey = 'page_faq';
-        else if (path === 'product') {
-          const urlParams = new URLSearchParams(window.location.search);
-          const pId = urlParams.get('id');
+        else if (path === 'product' || path.startsWith('product/')) {
+          const pId = resolveProductIdFromLocation();
           if (pId) targetKey = 'prod_' + pId;
         }
 

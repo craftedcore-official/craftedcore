@@ -22,7 +22,7 @@
   <link rel="icon" type="image/png" sizes="96x96" href="/images/favicon-96.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/style.css?v=88" />
+  <link rel="stylesheet" href="/css/style.css?v=88" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <style>
@@ -86,11 +86,11 @@
 
     .cat-hero-title {
       font-family: 'Outfit', sans-serif;
-      font-size: 3.5rem; /* Slightly smaller to fit better */
+      font-size: clamp(1.85rem, 3.4vw, 2.75rem);
       font-weight: 800;
       color: #fff;
-      line-height: 1.1;
-      letter-spacing: -1px;
+      line-height: 1.15;
+      letter-spacing: -0.5px;
     }
     .cat-hero-title span { color: var(--gold); }
     
@@ -292,16 +292,16 @@
       <div class="hamburger" id="hamburger" onclick="toggleMenu()" aria-label="Menu">
         <span></span><span></span><span></span>
       </div>
-      <a href="index.html" class="logo-link">
-        <img src="images/logo.png" alt="CraftedCore" class="logo-img" />
+      <a href="/index.html" class="logo-link">
+        <img src="/images/logo.png" alt="CraftedCore" class="logo-img" />
       </a>
     </div>
 
     <ul class="nav-links" id="navLinks">
-      <li><a href="index.html">Home</a></li>
-      <li><a href="products.html" class="active">Products</a></li>
-      <li><a href="customize-yours-now.html">Customize Yours Now</a></li>
-      <li><a href="about.html">About Us</a></li>
+      <li><a href="/index.html">Home</a></li>
+      <li><a href="/products.html" class="active">Products</a></li>
+      <li><a href="/customize-yours-now.html">Customize Yours Now</a></li>
+      <li><a href="/about.html">About Us</a></li>
       <li><a href="https://wa.me/+918320979383?text=Hi%20CraftedCore!%20I%20want%20to%20place%20a%20custom%20order." target="_blank" class="nav-wa-mobile">💬 WhatsApp Us</a></li>
     </ul>
 
@@ -316,7 +316,7 @@
 
       <!-- Help & Support Button -->
       <button class="nav-icon-btn" id="navAccountBtn" onclick="toggleAccountMenu()" title="Help & Support" aria-label="Help & Support">
-        <img src="images/help-support-icon.png" alt="Help &amp; Support" width="22" height="22" style="filter: brightness(0) invert(1); opacity: 0.9;" />
+        <img src="/images/help-support-icon.png" alt="Help &amp; Support" width="22" height="22" style="filter: brightness(0) invert(1); opacity: 0.9;" />
       </button>
 
       <!-- Shopping Bag Button -->
@@ -344,9 +344,9 @@
       <!-- Text Content -->
       <div class="cat-hero-text">
         <div class="cat-hero-breadcrumb">
-          <a href="index.html">Home</a>
+          <a href="/index.html">Home</a>
           <span class="sep">›</span>
-          <a href="products.html">Products</a>
+          <a href="/products.html">Products</a>
           <span class="sep">›</span>
           <span class="current" id="catBreadcrumb">Category</span>
         </div>
@@ -421,8 +421,8 @@
   <footer id="footer">
     <div class="footer-grid">
       <div class="footer-brand">
-        <a href="index.html" class="logo-link">
-          <img src="images/logo.png" alt="CraftedCore" class="logo-img footer-logo" />
+        <a href="/index.html" class="logo-link">
+          <img src="/images/logo.png" alt="CraftedCore" class="logo-img footer-logo" />
         </a>
         <p>Premium custom merchandise crafted with passion. Your imagination, our craftsmanship — brought together for something truly special.</p>
         <div class="footer-udyam" style="margin-top:1rem; padding: 0.5rem 1rem; border: 1px solid rgba(200,138,88,0.3); border-radius: 8px; display: inline-block; background: rgba(0,0,0,0.2);">
@@ -441,27 +441,27 @@
       <div class="footer-col">
         <h4>Products</h4>
         <ul id="footer-categories-list">
-          <li><a href="products.html">All Products</a></li>
+          <li><a href="/products.html">All Products</a></li>
           <!-- Categories will be injected here dynamically by main_v3.js -->
         </ul>
       </div>
       <div class="footer-col">
         <h4>Company</h4>
         <ul>
-          <li><a href="about.html">About Us</a></li>
-          <li><a href="faq.html">FAQ</a></li>
-          <li><a href="terms.html">Terms & Conditions</a></li>
-          <li><a href="shipping.html">Shipping & Returns</a></li>
-          <li><a href="refund.html">Refund Policy</a></li>
-          <li><a href="privacy.html">Privacy Policy</a></li>
+          <li><a href="/about.html">About Us</a></li>
+          <li><a href="/faq.html">FAQ</a></li>
+          <li><a href="/terms.html">Terms & Conditions</a></li>
+          <li><a href="/shipping.html">Shipping & Returns</a></li>
+          <li><a href="/refund.html">Refund Policy</a></li>
+          <li><a href="/privacy.html">Privacy Policy</a></li>
         </ul>
       </div>
       <div class="footer-col">
         <h4>Quick Links</h4>
         <ul>
-          <li><a href="index.html">Home</a></li>
-          <li><a href="products.html">All Products</a></li>
-          <li><a href="customize-yours-now.html">Customize Yours Now</a></li>
+          <li><a href="/index.html">Home</a></li>
+          <li><a href="/products.html">All Products</a></li>
+          <li><a href="/customize-yours-now.html">Customize Yours Now</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -469,7 +469,7 @@
         <ul>
           <li><a href="https://wa.me/+918320979383" target="_blank">📱 +91 83209 79383</a></li>
           <li><a href="https://www.instagram.com/crafted_core_/" target="_blank">📸 @crafted_core_</a></li>
-          <li><a href="customize-yours-now.html">📩 Send Message</a></li>
+          <li><a href="/customize-yours-now.html">📩 Send Message</a></li>
         </ul>
       </div>
     </div>
@@ -526,46 +526,137 @@
       </div>
       <div class="modal-body" style="padding: 1.5rem;">
         <p style="margin-bottom: 1rem; color: var(--text2);">Scan this QR code using Google Pay, PhonePe, Paytm or any UPI app to make the payment.</p>
-        <img src="images/qr_code.png" alt="Payment QR Code" style="width: 250px; height: 250px; border-radius: 12px; margin-bottom: 1.5rem; object-fit: contain; background: white; padding: 10px;" />
+        <img src="/images/qr_code.png" alt="Payment QR Code" style="width: 250px; height: 250px; border-radius: 12px; margin-bottom: 1.5rem; object-fit: contain; background: white; padding: 10px;" />
         <p style="margin-bottom: 1.5rem; color: var(--text2); font-size: 0.9rem;">After successful payment, take a screenshot and send it to us on WhatsApp to confirm your order.</p>
         <button class="btn btn-whatsapp" id="qrWaBtn" style="width: 100%; justify-content: center; font-size: 1rem;">📸 Send Screenshot on WhatsApp</button>
       </div>
     </div>
   </div>
 
-    <script src="js/analytics.js?v=2" defer></script>
-<script src="js/db.js?v=96"></script>
-  <script src="js/main_v3.js?v=96"></script>
+    <script src="/js/analytics.js?v=2" defer></script>
+<script src="/js/db.js?v=97"></script>
+  <script src="/js/main_v3.js?v=97"></script>
   <script>
     // ═══ CATEGORY PAGE LOGIC ═══
     (async function() {
-      const slug = new URLSearchParams(window.location.search).get('slug');
+      const slug = (typeof resolveCategorySlugFromLocation === 'function')
+        ? resolveCategorySlugFromLocation()
+        : new URLSearchParams(window.location.search).get('slug');
       if (!slug) {
-        window.location.href = 'products.html';
+        window.location.href = '/products.html';
         return;
       }
 
-
-
-      // Default category info (fallbacks)
-            const catDefaults = {
-        'oversize-tees':   { emoji: '👕', name: 'Oversize Tees',        subtitle: 'Premium Oversize Tees — Made to Stand Out', color: '#d4af37' },
-        'mugs':            { emoji: '☕', name: 'Custom Mugs',          subtitle: 'Your Design. Your Style. Your Mug.', color: '#d4af37' },
-        'bottles':         { emoji: '🍶', name: 'Personalized Bottles', subtitle: 'Your Bottle. Your Identity.', color: '#d4af37' },
-        'bracelet':        { emoji: '✨', name: 'Custom Bracelets',     subtitle: 'Your Name. Your Style. Your Signature.', color: '#d4af37' },
-        'leather-product': { emoji: '💼', name: 'Leather Products',    subtitle: 'Custom Engraved Wallets & Accessories', color: '#d4af37' },
-        'lockets':         { emoji: '💖', name: 'Custom Lockets',       subtitle: 'Personalized Photo & Name Lockets', color: '#d4af37' }
+      // Keyword-rich SEO headings, intro copy & metadata for all main categories
+      const catDefaults = {
+        'oversize-tees': {
+          emoji: '👕',
+          name: 'Oversize Tees',
+          h1: 'Custom Oversized T-Shirts & Personalized Streetwear Tees India',
+          subtitle: '100% pure cotton heavy-GSM oversized t-shirts printed with your custom design, photo or text.',
+          intro: 'Shop premium custom oversized t-shirts online in India at CraftedCore. Made with breathable high-GSM cotton for a relaxed streetwear fit, ideal for personalized gifts, couple tees, anime artwork & group orders with fast Pan-India delivery.',
+          seoTitle: 'Custom Oversized T-Shirts Online India — Personalized Tees | CraftedCore',
+          seoDesc: 'Buy custom printed oversized t-shirts online in India at CraftedCore. Heavy-GSM pure cotton, vibrant long-lasting prints & fast doorstep delivery.',
+          seoKw: 'custom oversized t shirts india, personalized oversize tees, print your own t shirt india, couple customized t shirts'
+        },
+        'metal-poster': {
+          emoji: '🖼️',
+          name: 'Metal Posters',
+          h1: 'HD Glossy Metal Wall Posters & Anime Art Prints India',
+          subtitle: 'Waterproof, scratch-resistant glossy metal wall posters for gaming setups, bedrooms & gifting.',
+          intro: 'Explore ultra-sharp HD metal wall posters online at CraftedCore India. Featuring popular anime heroes, cricket legends, motivational quotes & spiritual artwork printed on durable glossy aluminum sheets — no framing needed, ready to mount.',
+          seoTitle: 'HD Glossy Metal Wall Posters Online India — Anime & Art | CraftedCore',
+          seoDesc: 'Buy waterproof HD metal wall posters online in India at CraftedCore. Anime, sports, motivational & custom wall art with durable glossy finish.',
+          seoKw: 'metal wall posters india, glossy anime metal poster, bedroom wall decor india, gaming room metal art'
+        },
+        'leather-product': {
+          emoji: '💼',
+          name: 'Leather Products',
+          h1: 'Personalized Leather Wallets & Engraved Men’s Gift Accessories',
+          subtitle: 'Custom name & charm-engraved leather wallets, money clips & eyewear cases crafted for gifting.',
+          intro: 'Discover handcrafted personalized leather wallets, money clips & sunglasses covers customized with metal charms and name engraving. A thoughtful gift choice in India for birthdays, anniversaries, Father’s Day & corporate hampers.',
+          seoTitle: 'Personalized Leather Wallets & Custom Gifts Online India | CraftedCore',
+          seoDesc: 'Shop custom name leather wallets, money clips & sunglasses covers online at CraftedCore India. Free name & charm personalization with fast delivery.',
+          seoKw: 'personalized leather wallet india, custom name mens wallet gift, engraved money clip, gift for boyfriend husband india'
+        },
+        'mugs': {
+          emoji: '☕',
+          name: 'Custom Mugs',
+          h1: 'Custom Photo Printed & Personalized Coffee Mugs Online India',
+          subtitle: 'Permanent HD photo, name & quote printing on ceramic, matte black & insulated steel mugs.',
+          intro: 'Order customized photo mugs and personalized coffee mugs online at CraftedCore India. Dish-safe, fade-proof prints ideal for birthday surprises, anniversary couple mugs, magic reveal mugs & office desk gifts.',
+          seoTitle: 'Custom Photo & Name Coffee Mugs Online India | CraftedCore',
+          seoDesc: 'Buy personalized photo coffee mugs & custom printed steel mugs online at CraftedCore India. HD permanent print, gift-ready packing & fast shipping.',
+          seoKw: 'custom coffee mugs india, photo printed mug online, personalized couple mug gift, custom name mug'
+        },
+        'bottles': {
+          emoji: '🍶',
+          name: 'Personalized Bottles',
+          h1: 'Personalized Insulated Water Bottles & LED Temperature Flasks',
+          subtitle: 'Laser-engraved & custom name stainless steel vacuum flasks for gym, office & gifting.',
+          intro: 'Shop custom engraved stainless steel water bottles and LED smart temperature bottles online in India. Keeps drinks hot or cold for hours with permanent name engraving — great for daily hydration, corporate gifts & school.',
+          seoTitle: 'Personalized Name Water Bottles & Temperature Flasks India | CraftedCore',
+          seoDesc: 'Buy custom engraved temperature water bottles & insulated flasks online at CraftedCore India. Permanent laser name print & fast Pan-India shipping.',
+          seoKw: 'personalized water bottle india, custom name temperature bottle, engraved thermos flask gift, corporate custom bottle'
+        },
+        'lockets': {
+          emoji: '💖',
+          name: 'Custom Lockets',
+          h1: 'Customized Name & Photo Lockets and Engraved Pendants India',
+          subtitle: 'Precision laser-engraved bar pendants, circular photo lockets & timeless personalized keepsakes.',
+          intro: 'Find custom engraved photo lockets and personalized name bar pendants online at CraftedCore India. Crafted in tarnish-resistant finishes to keep special dates, initials, or loved ones’ photos close every day.',
+          seoTitle: 'Custom Photo Lockets & Engraved Name Pendants India | CraftedCore',
+          seoDesc: 'Order customized photo lockets & laser-engraved name pendants online at CraftedCore India. Meaningful anniversary & birthday gifts with fast delivery.',
+          seoKw: 'custom photo locket india, personalized name pendant, engraved bar necklace gift, couple locket online'
+        },
+        'bracelet': {
+          emoji: '✨',
+          name: 'Custom Bracelets',
+          h1: 'Custom Name & Engraved Personalized Bracelets Online India',
+          subtitle: 'Custom stainless steel clasp & silicone wristbands personalized with names, dates or initials.',
+          intro: 'Shop stylish customized name bracelets and personalized wristbands online at CraftedCore India. Comfortable everyday wear customized with names, couple initials or meaningful dates — crafted for gifting on birthdays & friendships.',
+          seoTitle: 'Custom Name & Engraved Bracelets Online India | CraftedCore',
+          seoDesc: 'Buy personalized name bracelets & custom engraved wristbands online at CraftedCore India. Premium finish, couple friendly & fast India delivery.',
+          seoKw: 'personalized name bracelet india, custom engraved bracelet, couple customized wristband gift, craftedcore bracelet'
+        }
       };
 
-      const defaults = catDefaults[slug] || { emoji: '📦', name: slug.charAt(0).toUpperCase() + slug.slice(1), subtitle: 'Browse our premium collection', color: '#d4af37' };
+      const prettySlug = slug.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+      const defaults = catDefaults[slug] || {
+        emoji: '📦',
+        name: prettySlug,
+        h1: `Custom ${prettySlug} — Personalized Gifts Online India`,
+        subtitle: `Explore our customized ${prettySlug.toLowerCase()} collection crafted just for you.`,
+        intro: `Shop high-quality personalized ${prettySlug.toLowerCase()} online at CraftedCore India with custom printing, durable finishes & fast doorstep delivery.`,
+        seoTitle: `Buy Custom ${prettySlug} Online India | CraftedCore`,
+        seoDesc: `Shop personalized ${prettySlug.toLowerCase()} online at CraftedCore India. Custom designs, premium quality & fast delivery.`,
+        seoKw: `custom ${prettySlug.toLowerCase()} india, personalized ${prettySlug.toLowerCase()}, custom gifts india`
+      };
 
-      // Set initial values from defaults
-      document.getElementById('catTitle').innerHTML = defaults.name.replace(/(\w+)$/, '<span>$1</span>');
+      const canonicalCatUrl = `https://craftedcore.in/category/${encodeURIComponent(slug)}`;
+
+      // Set keyword-rich values from defaults
+      document.getElementById('catTitle').innerHTML = defaults.h1.replace(/(\w+)$/, '<span>$1</span>');
       document.getElementById('catSubtitle').textContent = defaults.subtitle;
-      document.getElementById('catBreadcrumb').textContent = defaults.name.split(' ')[0];
-      document.title = `${defaults.name} — CraftedCore`;
-      document.getElementById('pageMeta').content = defaults.subtitle;
-      document.getElementById('catGridName').textContent = defaults.name.split(' ')[0];
+      const descElInit = document.getElementById('catDesc');
+      if (descElInit) {
+        descElInit.textContent = defaults.intro;
+        descElInit.style.display = 'block';
+      }
+      document.getElementById('catBreadcrumb').textContent = defaults.name;
+      document.title = defaults.seoTitle;
+      document.getElementById('pageMeta').content = defaults.seoDesc;
+      const kwEl = document.querySelector('meta[name="keywords"]');
+      if (kwEl) kwEl.setAttribute('content', defaults.seoKw);
+      const canonEl = document.querySelector('link[rel="canonical"]');
+      if (canonEl) canonEl.setAttribute('href', canonicalCatUrl);
+      const ogTitleEl = document.querySelector('meta[property="og:title"]');
+      if (ogTitleEl) ogTitleEl.setAttribute('content', defaults.seoTitle);
+      const ogDescEl = document.querySelector('meta[property="og:description"]');
+      if (ogDescEl) ogDescEl.setAttribute('content', defaults.seoDesc);
+      const ogUrlEl = document.querySelector('meta[property="og:url"]');
+      if (ogUrlEl) ogUrlEl.setAttribute('content', canonicalCatUrl);
+      document.getElementById('catGridName').textContent = defaults.name;
 
       // Load dynamic settings (hero image, title, etc.) from admin
       try {
