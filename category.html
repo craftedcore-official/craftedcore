@@ -22,7 +22,7 @@
   <link rel="icon" type="image/png" sizes="96x96" href="/images/favicon-96.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=99" />
+  <link rel="stylesheet" href="/css/style.css?v=100" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <style>
@@ -242,6 +242,19 @@
     }
 
     /* ═══ RESPONSIVE ═══ */
+    @media (min-width: 993px) and (max-height: 820px) {
+      .cat-hero-premium {
+        padding: 86px 2rem 0.75rem;
+        min-height: auto;
+      }
+      .cat-hero-image-wrap {
+        max-width: 370px;
+      }
+      .cat-hero-stats {
+        padding-top: 1rem;
+        margin-top: 0.2rem;
+      }
+    }
     @media (max-width: 992px) {
       .cat-hero-container {
         grid-template-columns: 1fr;
@@ -540,8 +553,8 @@
   </div>
 
     <script src="/js/analytics.js?v=2" defer></script>
-<script src="/js/db.js?v=99"></script>
-  <script src="/js/main_v3.js?v=99"></script>
+<script src="/js/db.js?v=100"></script>
+  <script src="/js/main_v3.js?v=100"></script>
   <script>
     // ═══ CATEGORY PAGE LOGIC ═══
     (async function() {

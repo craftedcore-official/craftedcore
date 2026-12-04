@@ -1286,6 +1286,29 @@ footer {
   .hero-image-wrap { max-width: 540px; aspect-ratio: 7 / 5; }
 }
 
+/* ===== Compact Laptop Nav Tier (1025px - 1180px) ===== */
+@media (min-width: 1025px) and (max-width: 1180px) {
+  .navbar, .navbar.scrolled { padding: 0.75rem 1.35rem; }
+  .logo-img { height: 40px; max-width: 185px; }
+  .nav-links { gap: 1.15rem; }
+  .nav-links a { font-size: 0.85rem; white-space: nowrap; }
+  .nav-wa-desktop { padding: 0.55rem 0.95rem; font-size: 0.82rem; white-space: nowrap; margin-left: 0.3rem; }
+}
+
+/* ===== Laptop Screen Height Fit (1280x720 / 1366x768) ===== */
+@media (min-width: 1025px) and (max-height: 820px) {
+  .hero {
+    min-height: auto;
+    padding: 5.5rem 2rem 2.25rem;
+  }
+  .hero-badge { margin-bottom: 0.9rem; }
+  .hero-title { font-size: clamp(2.35rem, 4.1vw, 3.6rem); margin-bottom: 1rem; }
+  .hero-desc { margin-bottom: 1.4rem; line-height: 1.65; font-size: 1.02rem; }
+  .hero-trust-badges { margin-bottom: 1.2rem; }
+  .hero-stats { padding-top: 1.2rem; gap: 1.75rem; }
+  .hero-image-wrap { max-width: 510px; }
+}
+
 /* ===== Tablet & iPad Tier (max-width: 1024px) ===== */
 @media (max-width: 1024px) {
   /* Navbar Switches to Touch/Tablet Layout */
@@ -3527,6 +3550,15 @@ footer {
 .cc-qr-img {
   max-width: 100%;
   height: auto;
+}
+.cc-checkout-modal, .cc-upi-modal {
+  max-height: 92vh;
+  overflow-y: auto;
+}
+@media (min-width: 769px) and (max-height: 820px) {
+  .cc-checkout-modal, .cc-upi-modal {
+    padding: 1.45rem 1.6rem !important;
+  }
 }
 @media (max-width: 768px) {
   /* Prevent iOS Safari auto-zoom on form focus */
