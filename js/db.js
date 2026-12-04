@@ -111,7 +111,18 @@ const Orders = {
     return dbFetch('orders', { method: 'POST', body: JSON.stringify(o) });
   },
   async updateStatus(id, status) { return dbFetch(`orders?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); },
-  async delete(id)    { return dbFetch(`orders?id=eq.${id}`, { method: 'DELETE' }); }
+  async delete(id)    { return dbFetch(`orders?id=eq.${id}`, { method: 'DELETE' }); },
+  async hasPhoneUsedCoupon(phone, code) {
+    try {
+      const digits = String(phone || '').replace(/\D/g, '').slice(-10);
+      const cleanCode = String(code || '').trim().toUpperCase();
+      if (!digits || digits.length < 10 || !cleanCode) return false;
+      const rows = await dbFetch(
+        `orders?select=id,status&customer_phone=ilike.*${encodeURIComponent(digits)}*&notes=ilike.*${encodeURIComponent('Coupon Applied: ' + cleanCode)}*&status=not.in.(draft,cancelled)&limit=1`
+      );
+      return Array.isArray(rows) && rows.length > 0;
+    } catch(e) { return false; }
+  }
 };
 
 // ── Reviews API ───────────────────────────────────────────────
@@ -145,7 +156,20 @@ const Coupons = {
   },
   async create(c)     { return dbFetch('coupons', { method: 'POST', body: JSON.stringify(c) }); },
   async update(id, u) { return dbFetch(`coupons?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(u) }); },
-  async delete(id)    { return dbFetch(`coupons?id=eq.${id}`, { method: 'DELETE' }); }
+  async delete(id)    { return dbFetch(`coupons?id=eq.${id}`, { method: 'DELETE' }); },
+  async getModeMap() {
+    try {
+      const s = await SiteSettings.getAll();
+      let map = {};
+      if (s && s.coupon_modes) {
+        map = JSON.parse(s.coupon_modes) || {};
+      }
+      if (!map.CRAFTED10) map.CRAFTED10 = 'once_per_customer';
+      return map;
+    } catch(e) {
+      return { CRAFTED10: 'once_per_customer' };
+    }
+  }
 };
 
 // ── Site Settings API ─────────────────────────────────────────

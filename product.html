@@ -23,7 +23,7 @@
   <link rel="icon" type="image/png" sizes="96x96" href="/images/favicon-96.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=88" />
+  <link rel="stylesheet" href="/css/style.css?v=98" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <style>
@@ -416,6 +416,16 @@
           style="width: 100%; justify-content: center; padding: 1.2rem; font-size: 1.1rem; border-radius: var(--r);">🛍️
           Add to Cart</button>
 
+        <div class="pg-offer-box" id="pgOfferBox">
+          <div class="pg-offer-row" id="pgPromoRow">
+            <span id="pgPromoLabel">🎟️ <b>1st Order Offer:</b> Code <span class="pg-promo-code">CRAFTED10</span> for <b>10% OFF</b> <small>(1x per customer)</small></span>
+            <button type="button" class="pg-promo-btn" id="pgPromoApplyBtn" onclick="copyPromoCode('CRAFTED10')">Copy Code</button>
+          </div>
+          <div class="pg-offer-row">
+            <span id="pgDeliveryPerksText">🚚 <b>FREE Pan-India Delivery</b> on orders above <b>₹1,999</b></span>
+          </div>
+        </div>
+
       </div>
     </div>
 
@@ -649,8 +659,8 @@
   </div>
 
     <script src="/js/analytics.js?v=2" defer></script>
-<script src="/js/db.js?v=97"></script>
-  <script src="/js/main_v3.js?v=97"></script>
+<script src="/js/db.js?v=98"></script>
+  <script src="/js/main_v3.js?v=98"></script>
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
       const idStr = (typeof resolveProductIdFromLocation === 'function')
@@ -770,6 +780,15 @@
       document.getElementById('pgName').textContent = p.name;
       document.getElementById('pgDesc').textContent = p.description || '';
       document.getElementById('pgPrice').textContent = `₹${p.price}`;
+      const pgDelPerk = document.getElementById('pgDeliveryPerksText');
+      if (pgDelPerk) {
+        const pVal = parseFloat(p.price) || 0;
+        if (pVal >= 1999) {
+          pgDelPerk.innerHTML = `🎉 <b>Qualifies for FREE Delivery!</b> (Orders above ₹1,999)`;
+        } else {
+          pgDelPerk.innerHTML = `🚚 <b>FREE Delivery above ₹1,999</b> (Add ₹${Math.max(0, 1999 - pVal)} more in cart)`;
+        }
+      }
 
       const colorWrap = document.getElementById('pgColorWrap');
       const colorsDiv = document.getElementById('pgColors');

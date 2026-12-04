@@ -2008,12 +2008,23 @@ footer {
   background: #ff5555;
   color: #fff;
 }
-.cart-subtotal-row, .cart-discount-row, .cart-delivery-row {
+.cart-subtotal-row, .cart-discount-row, .cart-delivery-row, .cart-savings-row {
   display: flex;
   justify-content: space-between;
   font-size: 0.92rem;
   color: var(--text-secondary);
   margin-bottom: 0.35rem;
+}
+.cart-savings-row {
+  color: #25D366;
+  font-weight: 700;
+  background: rgba(37, 211, 102, 0.09);
+  border: 1px dashed rgba(37, 211, 102, 0.3);
+  border-radius: 7px;
+  padding: 0.35rem 0.6rem;
+  margin-top: 0.25rem;
+  margin-bottom: 0.55rem;
+  font-size: 0.84rem;
 }
 
 /* ===== Cart Free Delivery Progress Meter ===== */
@@ -2058,6 +2069,301 @@ footer {
 .free-shipping-fill.unlocked {
   background: linear-gradient(90deg, #25D366, #20ba5a);
   box-shadow: 0 0 10px rgba(37, 211, 102, 0.5);
+}
+.free-shipping-promo-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin-top: 0.15rem;
+  line-height: 1.4;
+}
+.promo-code-chip {
+  display: inline-block;
+  background: rgba(212, 175, 55, 0.16);
+  border: 1px dashed rgba(212, 175, 55, 0.55);
+  color: var(--gold);
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 0.76rem;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.promo-code-chip:hover {
+  background: var(--gold);
+  color: #0A0A0C;
+}
+
+/* ===== Featured 1st-Order Coupon Card (Cart & Checkout) ===== */
+.promo-offer-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.14), rgba(212, 175, 55, 0.04));
+  border: 1px dashed rgba(212, 175, 55, 0.5);
+  border-radius: 10px;
+  padding: 0.6rem 0.75rem;
+}
+.promo-offer-left {
+  min-width: 0;
+}
+.promo-offer-badge {
+  display: inline-block;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: #0A0A0C;
+  background: linear-gradient(135deg, var(--copper-light), var(--gold));
+  padding: 2px 7px;
+  border-radius: 999px;
+  margin-bottom: 0.25rem;
+}
+.promo-offer-title {
+  font-size: 0.86rem;
+  color: #fff;
+  line-height: 1.25;
+}
+.promo-offer-title b {
+  color: var(--gold);
+  letter-spacing: 0.4px;
+}
+.promo-offer-sub {
+  font-size: 0.75rem;
+  color: #25D366;
+  margin-top: 2px;
+}
+.promo-offer-apply-btn {
+  background: linear-gradient(135deg, var(--copper-light), var(--gold));
+  color: #0A0A0C;
+  border: none;
+  border-radius: 8px;
+  padding: 0.5rem 0.95rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-family: inherit;
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+.promo-offer-apply-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+.promo-manual-toggle {
+  margin-top: 0.4rem;
+  text-align: right;
+}
+.promo-link-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-family: inherit;
+}
+.promo-link-btn:hover { color: var(--gold); }
+.promo-used-note {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.45rem;
+  padding: 0.35rem 0.6rem;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 6px;
+}
+
+/* ===== Cart Upsell Section (Unlock ₹1,999 Free Delivery) ===== */
+.cart-upsell-box {
+  margin-top: 0.5rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed rgba(212, 175, 55, 0.25);
+}
+.cart-upsell-hdr {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.6rem;
+}
+.cart-upsell-hdr b { color: var(--gold); }
+.cart-upsell-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.cart-upsell-card {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 0.45rem 0.6rem;
+}
+.cart-upsell-thumb img {
+  width: 44px;
+  height: 44px;
+  border-radius: 7px;
+  object-fit: cover;
+  display: block;
+}
+.cart-upsell-info {
+  flex: 1;
+  min-width: 0;
+}
+.cart-upsell-name {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cart-upsell-name:hover { color: var(--gold); }
+.cart-upsell-price {
+  font-size: 0.78rem;
+  color: var(--gold);
+  font-weight: 700;
+}
+.cart-upsell-btn {
+  background: rgba(212, 175, 55, 0.14);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  color: var(--gold);
+  border-radius: 7px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  flex-shrink: 0;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+.cart-upsell-btn:hover {
+  background: var(--gold);
+  color: #0A0A0C;
+}
+
+/* ===== Checkout Promo Quick Chip & Popup Pill ===== */
+.fo-promo-chip-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.16), rgba(212, 175, 55, 0.05));
+  border: 1px dashed rgba(212, 175, 55, 0.55);
+  color: #fff;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+.fo-promo-chip-btn b { color: var(--gold); }
+.fo-promo-chip-btn:hover {
+  background: rgba(212, 175, 55, 0.22);
+  border-color: var(--gold);
+}
+.fo-promo-tag {
+  background: var(--gold);
+  color: #0A0A0C;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  letter-spacing: 0.4px;
+}
+.fd-coupon-pill {
+  margin-top: 1rem;
+  width: 100%;
+  background: rgba(212, 175, 55, 0.12);
+  border: 1px dashed rgba(212, 175, 55, 0.5);
+  color: var(--text-primary);
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+  line-height: 1.4;
+}
+.fd-coupon-pill:hover {
+  background: rgba(212, 175, 55, 0.22);
+  border-color: var(--gold);
+}
+.fd-coupon-pill b { color: var(--gold); }
+.fd-coupon-pill span {
+  display: inline-block;
+  background: var(--gold);
+  color: #0A0A0C;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 5px;
+  margin-left: 3px;
+}
+
+/* ===== Product Page Offer Trust Box ===== */
+.pg-offer-box {
+  margin-top: 0.95rem;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(212, 175, 55, 0.24);
+  border-radius: 12px;
+  padding: 0.8rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.pg-offer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+.pg-offer-row b { color: var(--gold); }
+.pg-promo-code {
+  display: inline-block;
+  background: rgba(212, 175, 55, 0.15);
+  border: 1px dashed rgba(212, 175, 55, 0.55);
+  color: var(--gold);
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.78rem;
+}
+.pg-promo-btn {
+  background: rgba(212, 175, 55, 0.15);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  color: var(--gold);
+  padding: 0.3rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+.pg-promo-btn:hover {
+  background: var(--gold);
+  color: #0A0A0C;
+}
+@media (max-width: 480px) {
+  .cart-footer {
+    max-height: 52vh;
+    overflow-y: auto;
+    padding: 1.1rem;
+  }
+  .store-perk-banner {
+    flex-wrap: wrap;
+  }
 }
 
 /* ===== Store Perk Banner (Catalog & Category Pages) ===== */

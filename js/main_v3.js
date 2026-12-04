@@ -681,6 +681,7 @@ function getDeliveryInfo(pincode) {
 let currentDraftOrderId = null;
 let currentDraftWaMsg = '';
 let currentDraftDelivery = null;
+let currentDraftCouponInfo = null;
 
 // ===== Shopping Cart Logic =====
 let shoppingCart = JSON.parse(localStorage.getItem('cc_cart')) || [];
@@ -877,6 +878,192 @@ function toggleCartDrawer(show) {
 
 // ===== Coupon & Promo Code Logic =====
 window._appliedCoupon = null;
+window._publicCouponsCache = null;
+window._publicCouponsPromise = null;
+window._couponModes = { CRAFTED10: 'once_per_customer' };
+window._upsellProductsCache = null;
+window._upsellProductsPromise = null;
+
+function isOncePerCustomerCoupon(code) {
+  const clean = String(code || '').trim().toUpperCase();
+  if (!clean) return false;
+  const mode = (window._couponModes || {})[clean];
+  if (mode) return mode === 'once_per_customer';
+  return clean === 'CRAFTED10';
+}
+
+function loadPublicCouponsData() {
+  if (window._publicCouponsCache) return Promise.resolve(window._publicCouponsCache);
+  if (window._publicCouponsPromise) return window._publicCouponsPromise;
+  if (typeof Coupons === 'undefined') return Promise.resolve([]);
+  window._publicCouponsPromise = Promise.all([
+    Coupons.getAll().catch(() => []),
+    (typeof Coupons.getModeMap === 'function') ? Coupons.getModeMap().catch(() => ({ CRAFTED10: 'once_per_customer' })) : Promise.resolve({ CRAFTED10: 'once_per_customer' })
+  ]).then(([list, modes]) => {
+    window._couponModes = Object.assign({ CRAFTED10: 'once_per_customer' }, modes || {});
+    window._publicCouponsCache = Array.isArray(list) ? list : [];
+    if (document.getElementById('cartDrawer')) updateCartUI();
+    renderCheckoutPromoChip();
+    updateProductOfferBoxes();
+    return window._publicCouponsCache;
+  }).catch(() => {
+    window._publicCouponsCache = [];
+    return [];
+  });
+  return window._publicCouponsPromise;
+}
+
+function getFeaturedFirstOrderCoupon() {
+  const list = Array.isArray(window._publicCouponsCache) ? window._publicCouponsCache : [];
+  const activeOnce = list.filter(c => c && c.is_active && isOncePerCustomerCoupon(c.code));
+  if (!activeOnce.length) return null;
+  return activeOnce.find(c => String(c.code || '').toUpperCase() === 'CRAFTED10') || activeOnce[0];
+}
+
+function copyPromoCode(code) {
+  const clean = String(code || 'CRAFTED10').trim().toUpperCase();
+  const finishCopy = () => {
+    if (typeof shoppingCart !== 'undefined' && shoppingCart.length > 0 && !window._appliedCoupon && !isCouponLocallyUsed(clean)) {
+      applyCouponCode(clean);
+      toggleCartDrawer(true);
+    } else {
+      showToast(`🎟️ Code ${clean} copied! 10% OFF on your 1st order.`);
+    }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(clean).then(finishCopy).catch(finishCopy);
+  } else {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = clean;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch(e) {}
+    finishCopy();
+  }
+}
+
+function toggleManualCouponBox() {
+  const wrap = document.getElementById('cartCouponManualWrap');
+  if (!wrap) return;
+  const hidden = wrap.style.display === 'none';
+  wrap.style.display = hidden ? 'block' : 'none';
+  if (hidden) {
+    const inp = document.getElementById('cartCouponInput');
+    if (inp) inp.focus();
+  }
+}
+
+function loadCartUpsellProducts(remainingForFree) {
+  if (window._upsellProductsCache) {
+    renderCartUpsells(remainingForFree);
+    return;
+  }
+  if (window._upsellProductsPromise || typeof Products === 'undefined') return;
+  window._upsellProductsPromise = Products.getAll().then(list => {
+    window._upsellProductsCache = Array.isArray(list) ? list : [];
+    const curSub = shoppingCart.reduce((s, i) => s + i.price * i.qty, 0);
+    const rem = Math.max(0, FREE_DELIVERY_THRESHOLD - curSub);
+    if (curSub > 0 && rem > 0) renderCartUpsells(rem);
+  }).catch(() => {
+    window._upsellProductsCache = [];
+  });
+}
+
+function quickAddUpsell(prodId) {
+  const prods = window._upsellProductsCache || [];
+  const p = prods.find(x => x.id === prodId);
+  if (!p) return;
+  const urls = p.image_url ? p.image_url.split(',').map(u => u.trim()).filter(Boolean) : [];
+  addToCart({
+    id: p.id,
+    name: p.name,
+    price: parseFloat(p.price) || 0,
+    img: urls[0] || '/images/product_mug.jpg',
+    qty: 1,
+    color: null,
+    custs: []
+  });
+  showToast(`🛍️ Added ${p.name} to cart!`);
+}
+
+function renderCartUpsells(remainingForFree) {
+  const wrap = document.getElementById('cartUpsellWrap');
+  if (!wrap || !Array.isArray(window._upsellProductsCache) || remainingForFree <= 0) return;
+  const inCartIds = new Set(shoppingCart.map(i => Number(i.id)));
+  const candidates = window._upsellProductsCache
+    .filter(p => p && !inCartIds.has(Number(p.id)) && parseFloat(p.price) > 0)
+    .sort((a, b) => {
+      const aFit = a.price <= remainingForFree + 250 ? 0 : 1;
+      const bFit = b.price <= remainingForFree + 250 ? 0 : 1;
+      if (aFit !== bFit) return aFit - bFit;
+      return Math.abs(a.price - remainingForFree) - Math.abs(b.price - remainingForFree);
+    })
+    .slice(0, 3);
+
+  if (!candidates.length) {
+    wrap.innerHTML = '';
+    return;
+  }
+
+  const cards = candidates.map(p => {
+    const img = p.image_url ? p.image_url.split(',')[0].trim() : '/images/product_mug.jpg';
+    const pHref = (typeof productSlugUrl === 'function') ? productSlugUrl(p) : `/product.html?id=${p.id}`;
+    const hasColors = p.colors && p.colors.trim() !== '';
+    const isTee = String(p.category_slug || '').toLowerCase().includes('tee');
+    let hasCust = false;
+    try {
+      if (p.customizations) {
+        const c = JSON.parse(p.customizations);
+        hasCust = Boolean((c.options && c.options.trim()) || c.name_engrave || c.photo_engrave || c.uvdtf_name || c.uvdtf_photo);
+      }
+    } catch(e) {}
+    const actionBtn = (!hasColors && !hasCust && !isTee)
+      ? `<button type="button" class="cart-upsell-btn" onclick="quickAddUpsell(${p.id})">+ Add</button>`
+      : `<a href="${pHref}" class="cart-upsell-btn" onclick="toggleCartDrawer(false)">View</a>`;
+    return `
+      <div class="cart-upsell-card">
+        <a href="${pHref}" class="cart-upsell-thumb" onclick="toggleCartDrawer(false)">
+          <img src="${img}" alt="${escapeHtml(p.name)}" loading="lazy" />
+        </a>
+        <div class="cart-upsell-info">
+          <a href="${pHref}" class="cart-upsell-name" onclick="toggleCartDrawer(false)">${escapeHtml(p.name)}</a>
+          <div class="cart-upsell-price">₹${p.price}</div>
+        </div>
+        ${actionBtn}
+      </div>
+    `;
+  }).join('');
+
+  wrap.innerHTML = `
+    <div class="cart-upsell-box">
+      <div class="cart-upsell-hdr">✨ Add ₹${remainingForFree} more to unlock <b>FREE Delivery</b></div>
+      <div class="cart-upsell-list">${cards}</div>
+    </div>
+  `;
+}
+
+function updateProductOfferBoxes() {
+  const pgCodeBtn = document.getElementById('pgPromoApplyBtn');
+  if (!pgCodeBtn) return;
+  const promo = getFeaturedFirstOrderCoupon();
+  const pgBox = document.getElementById('pgOfferBox');
+  if (!promo) {
+    const couponRow = document.getElementById('pgPromoRow');
+    if (couponRow) couponRow.style.display = 'none';
+    if (pgBox) pgBox.dataset.promoCode = '';
+    return;
+  }
+  const couponRow = document.getElementById('pgPromoRow');
+  if (couponRow) couponRow.style.display = 'flex';
+  const lbl = document.getElementById('pgPromoLabel');
+  if (lbl) lbl.innerHTML = `<b>1st Order Offer:</b> Code <span class="pg-promo-code">${promo.code}</span> for <b>${promo.discount_percent}% OFF</b> <small>(1x per customer)</small>`;
+  pgCodeBtn.setAttribute('onclick', `copyPromoCode('${promo.code}')`);
+}
 
 function isCouponLocallyUsed(code) {
   try {
@@ -887,6 +1074,7 @@ function isCouponLocallyUsed(code) {
 
 async function markCouponAsUsed(couponId, code) {
   const cleanCode = (code || '').toUpperCase().trim();
+  if (!cleanCode) return;
   try {
     const used = JSON.parse(localStorage.getItem('cc_used_coupons') || '[]');
     if (!used.includes(cleanCode)) {
@@ -894,10 +1082,12 @@ async function markCouponAsUsed(couponId, code) {
       localStorage.setItem('cc_used_coupons', JSON.stringify(used));
     }
   } catch(e) {}
-  
+
+  // Only single_use_global coupons deactivate for all users; 1st-order coupons like CRAFTED10 stay active for other new customers
   try {
-    if (couponId && typeof Coupons !== 'undefined') {
+    if (couponId && typeof Coupons !== 'undefined' && !isOncePerCustomerCoupon(cleanCode)) {
       await Coupons.update(couponId, { is_active: false });
+      window._publicCouponsCache = null;
     }
   } catch(e) {
     console.warn('Coupon deactivation error:', e);
@@ -928,9 +1118,22 @@ async function applyCouponCode(codeParam) {
   }
   
   if (isCouponLocallyUsed(code)) {
-    showFeedback('⚠️ Yeh coupon code aap pehle hi use kar chuke hain (1 time limit).', true);
+    showFeedback(`⚠️ ${code} aap pehle hi use kar chuke hain (1-time per customer limit).`, true);
     showToast('⚠️ Coupon already used once!');
     return;
+  }
+
+  const foPhoneEl = document.getElementById('foPhone');
+  const typedPhone = foPhoneEl ? foPhoneEl.value.replace(/\D/g, '') : '';
+  if (typedPhone.length >= 10 && isOncePerCustomerCoupon(code) && typeof Orders !== 'undefined' && typeof Orders.hasPhoneUsedCoupon === 'function') {
+    const alreadyPhone = await Orders.hasPhoneUsedCoupon(typedPhone, code);
+    if (alreadyPhone) {
+      await markCouponAsUsed(null, code);
+      showFeedback(`⚠️ ${code} is WhatsApp number par pehle hi use ho chuka hai (1-time limit).`, true);
+      showToast('⚠️ Coupon already used on this number!');
+      updateCartUI();
+      return;
+    }
   }
   
   showFeedback('Checking coupon...', false);
@@ -943,8 +1146,8 @@ async function applyCouponCode(codeParam) {
     }
     
     if (!coupon.is_active) {
-      showFeedback('⚠️ Yeh coupon code pehle hi use ho chuka hai (Already Used / Inactive).', true);
-      showToast('⚠️ Coupon is no longer active!');
+      showFeedback('⚠️ Yeh coupon code abhi active nahi hai.', true);
+      showToast('⚠️ Coupon is currently inactive!');
       return;
     }
     
@@ -954,9 +1157,10 @@ async function applyCouponCode(codeParam) {
     if (foInput) foInput.value = coupon.code;
     
     showFeedback(`🎉 Coupon ${coupon.code} applied! (${coupon.discount_percent}% OFF)`, false);
-    showToast(`🎉 Coupon ${coupon.code} Applied!`);
+    showToast(`🎉 ${coupon.code} Applied (${coupon.discount_percent}% OFF)!`);
     
     updateCartUI();
+    if (typeof renderCheckoutPromoChip === 'function') renderCheckoutPromoChip();
     if (typeof updateDeliveryPreview === 'function') updateDeliveryPreview();
     
   } catch(e) {
@@ -977,6 +1181,7 @@ function removeAppliedCoupon() {
   
   showToast('Coupon removed');
   updateCartUI();
+  if (typeof renderCheckoutPromoChip === 'function') renderCheckoutPromoChip();
   if (typeof updateDeliveryPreview === 'function') updateDeliveryPreview();
 }
 
@@ -986,8 +1191,34 @@ function applyCheckoutCoupon() {
   applyCouponCode(code);
 }
 
+function renderCheckoutPromoChip() {
+  const chip = document.getElementById('foPromoQuickChip');
+  if (!chip) return;
+  const promo = getFeaturedFirstOrderCoupon();
+  if (!promo || (window._appliedCoupon && String(window._appliedCoupon.code).toUpperCase() === promo.code.toUpperCase())) {
+    chip.style.display = 'none';
+    chip.innerHTML = '';
+    return;
+  }
+  if (isCouponLocallyUsed(promo.code)) {
+    chip.style.display = 'block';
+    chip.innerHTML = `<span style="font-size:0.78rem;color:#999;">✓ 1st Order offer <b>${promo.code}</b> already redeemed on this device</span>`;
+    return;
+  }
+  const itemsTotal = shoppingCart.reduce((s, i) => s + i.price * i.qty, 0);
+  const est = Math.round(itemsTotal * (promo.discount_percent / 100));
+  chip.style.display = 'block';
+  chip.innerHTML = `
+    <button type="button" onclick="applyCouponCode('${promo.code}')" class="fo-promo-chip-btn">
+      <span>🎟️ Tap to Apply <b>${promo.code}</b> (${promo.discount_percent}% OFF${est > 0 ? ' • Save ₹' + est : ''})</span>
+      <span class="fo-promo-tag">1ST ORDER • 1x USE</span>
+    </button>
+  `;
+}
+
 function updateCartUI() {
   if (typeof updateNavCartBadge === 'function') updateNavCartBadge();
+  if (!window._publicCouponsCache && !window._publicCouponsPromise) loadPublicCouponsData();
   const badge = document.getElementById('cartBadge');
   const body = document.getElementById('cartBody');
   const totalEl = document.getElementById('cartTotal');
@@ -999,13 +1230,18 @@ function updateCartUI() {
   const totalItems = shoppingCart.reduce((sum, item) => sum + item.qty, 0);
   badge.textContent = totalItems;
   badge.style.display = totalItems > 0 ? 'flex' : 'none';
+  const promo = getFeaturedFirstOrderCoupon();
   
   if (shoppingCart.length === 0) {
     window._appliedCoupon = null;
     if (freeBanner) {
+      const promoLine = (promo && !isCouponLocallyUsed(promo.code))
+        ? `<div class="free-shipping-promo-sub">🎟️ 1st Order? Use code <b class="promo-code-chip" onclick="copyPromoCode('${promo.code}')">${promo.code}</b> for <b>${promo.discount_percent}% OFF</b> (1-time use)</div>`
+        : '';
       freeBanner.innerHTML = `
         <div class="free-shipping-bar-wrap">
           <div class="free-shipping-text">🚚 <span><b>FREE Delivery</b> across India on orders above <b>₹${FREE_DELIVERY_THRESHOLD}</b>!</span></div>
+          ${promoLine}
         </div>
       `;
     }
@@ -1020,10 +1256,12 @@ function updateCartUI() {
     const subRow = document.getElementById('cartSubtotalRow');
     const discRow = document.getElementById('cartDiscountRow');
     const delRow = document.getElementById('cartDeliveryRow');
+    const savRow = document.getElementById('cartSavingsRow');
     const cBox = document.getElementById('cartCouponBox');
     if (subRow) subRow.style.display = 'none';
     if (discRow) discRow.style.display = 'none';
     if (delRow) delRow.style.display = 'none';
+    if (savRow) savRow.style.display = 'none';
     if (cBox) cBox.style.display = 'none';
     return;
   }
@@ -1061,19 +1299,24 @@ function updateCartUI() {
       </div>
     `;
   });
-  
-  body.innerHTML = html;
 
-  // Free Shipping Progress Calculation
   const isFreeDelivery = subtotal >= FREE_DELIVERY_THRESHOLD;
   const remainingForFree = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
   const progressPct = Math.min(100, Math.round((subtotal / FREE_DELIVERY_THRESHOLD) * 100));
+
+  if (!isFreeDelivery) {
+    html += `<div id="cartUpsellWrap"></div>`;
+  }
+  body.innerHTML = html;
+  if (!isFreeDelivery) {
+    loadCartUpsellProducts(remainingForFree);
+  }
 
   if (freeBanner) {
     if (isFreeDelivery) {
       freeBanner.innerHTML = `
         <div class="free-shipping-bar-wrap unlocked">
-          <div class="free-shipping-text">🎉 <span><b>Congratulations!</b> You've unlocked <b>FREE Delivery</b>!</span></div>
+          <div class="free-shipping-text">🎉 <span><b>FREE Delivery Unlocked!</b> Order qualifies above <b>₹${FREE_DELIVERY_THRESHOLD}</b></span></div>
           <div class="free-shipping-progress">
             <div class="free-shipping-fill unlocked" style="width: 100%;"></div>
           </div>
@@ -1082,7 +1325,7 @@ function updateCartUI() {
     } else {
       freeBanner.innerHTML = `
         <div class="free-shipping-bar-wrap">
-          <div class="free-shipping-text">🚚 <span>Add <b>₹${remainingForFree}</b> more to unlock <b>FREE Delivery</b>!</span></div>
+          <div class="free-shipping-text">🚚 <span>Add <b>₹${remainingForFree}</b> more for <b>FREE Delivery</b> (₹${FREE_DELIVERY_THRESHOLD}+)</span></div>
           <div class="free-shipping-progress">
             <div class="free-shipping-fill" style="width: ${progressPct}%;"></div>
           </div>
@@ -1105,19 +1348,48 @@ function updateCartUI() {
   const discountLabel = document.getElementById('cartDiscountLabel');
   const delRow = document.getElementById('cartDeliveryRow');
   const delVal = document.getElementById('cartDeliveryVal');
+  const savRow = document.getElementById('cartSavingsRow');
+  const savVal = document.getElementById('cartSavingsVal');
   const cBox = document.getElementById('cartCouponBox');
 
   if (cBox) {
     cBox.style.display = 'block';
     if (window._appliedCoupon && discountAmount > 0) {
+      const onceNote = isOncePerCustomerCoupon(window._appliedCoupon.code) ? ' • 1st Order' : '';
       cBox.innerHTML = `
         <div class="coupon-applied-pill">
-          <span>🎟️ <b>${window._appliedCoupon.code}</b> (${window._appliedCoupon.discount_percent}% OFF: -₹${discountAmount})</span>
+          <span>🎟️ <b>${window._appliedCoupon.code}</b> (${window._appliedCoupon.discount_percent}% OFF: -₹${discountAmount}${onceNote})</span>
           <button type="button" class="coupon-remove-btn" onclick="removeAppliedCoupon()">✕ Remove</button>
         </div>
       `;
-    } else {
+    } else if (promo && !isCouponLocallyUsed(promo.code)) {
+      const estSave = Math.max(1, Math.round(subtotal * (promo.discount_percent / 100)));
       cBox.innerHTML = `
+        <div class="promo-offer-card">
+          <div class="promo-offer-left">
+            <div class="promo-offer-badge">1ST ORDER • 1-TIME USE</div>
+            <div class="promo-offer-title">🎟️ <b>${promo.code}</b> — ${promo.discount_percent}% OFF</div>
+            <div class="promo-offer-sub">Instant savings of <b>₹${estSave}</b> on this cart</div>
+          </div>
+          <button type="button" class="promo-offer-apply-btn" onclick="applyCouponCode('${promo.code}')">Apply</button>
+        </div>
+        <div class="promo-manual-toggle">
+          <button type="button" class="promo-link-btn" onclick="toggleManualCouponBox()">Have another coupon code? ▾</button>
+        </div>
+        <div id="cartCouponManualWrap" style="display:none;margin-top:0.45rem;">
+          <div class="coupon-input-group">
+            <input type="text" id="cartCouponInput" placeholder="Enter coupon code" autocomplete="off" onkeydown="if(event.key==='Enter')applyCouponCode()" />
+            <button type="button" onclick="applyCouponCode()">Apply</button>
+          </div>
+        </div>
+        <div id="cartCouponFeedback" class="coupon-feedback" style="display:none;"></div>
+      `;
+    } else {
+      const usedNote = (promo && isCouponLocallyUsed(promo.code))
+        ? `<div class="promo-used-note">✓ 1st Order offer <b>${promo.code}</b> already redeemed once</div>`
+        : '';
+      cBox.innerHTML = `
+        ${usedNote}
         <div class="coupon-input-group">
           <input type="text" id="cartCouponInput" placeholder="Enter coupon code" autocomplete="off" onkeydown="if(event.key==='Enter')applyCouponCode()" />
           <button type="button" onclick="applyCouponCode()">Apply</button>
@@ -1141,9 +1413,20 @@ function updateCartUI() {
   if (delRow && delVal) {
     delRow.style.display = 'flex';
     if (isFreeDelivery) {
-      delVal.innerHTML = `<span style="color:#25D366;font-weight:700;">FREE (Orders > ₹${FREE_DELIVERY_THRESHOLD})</span>`;
+      delVal.innerHTML = `<span style="color:#25D366;font-weight:700;">FREE (₹${FREE_DELIVERY_THRESHOLD}+)</span>`;
     } else {
       delVal.innerHTML = `<span style="color:var(--text2);font-size:0.82rem;">Calculated at checkout</span>`;
+    }
+  }
+
+  if (savRow && savVal) {
+    if (discountAmount > 0 || isFreeDelivery) {
+      savRow.style.display = 'flex';
+      if (discountAmount > 0 && isFreeDelivery) savVal.textContent = `₹${discountAmount} + FREE Delivery`;
+      else if (discountAmount > 0) savVal.textContent = `₹${discountAmount}`;
+      else savVal.textContent = `FREE Delivery`;
+    } else {
+      savRow.style.display = 'none';
     }
   }
 
@@ -1192,6 +1475,10 @@ function injectCartUI() {
         <span>Delivery:</span>
         <span id="cartDeliveryVal"></span>
       </div>
+      <div class="cart-savings-row" id="cartSavingsRow" style="display:none;">
+        <span>✨ Total Savings:</span>
+        <span id="cartSavingsVal">₹0</span>
+      </div>
       <div class="cart-total-row">
         <span>Total:</span>
         <span id="cartTotal" style="color:var(--gold);">₹0</span>
@@ -1238,6 +1525,7 @@ function injectCartUI() {
       <!-- Checkout Coupon Box -->
       <div style="margin-bottom:1.2rem; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:0.9rem;">
         <label style="display:block; font-size:0.85rem; margin-bottom:0.4rem; color:var(--gold); font-weight:600;">🎟️ Have a Coupon Code?</label>
+        <div id="foPromoQuickChip" style="display:none; margin-bottom:0.55rem;"></div>
         <div style="display:flex; gap:0.5rem;" id="foCouponInputGroup">
           <input type="text" id="foCouponInput" style="flex:1; padding:0.65rem 0.8rem; background:rgba(0,0,0,0.5); border:1px solid var(--border); border-radius:6px; color:white; font-size:0.9rem; text-transform:uppercase; outline:none; font-weight:600;" placeholder="Enter coupon code" onkeydown="if(event.key==='Enter')applyCheckoutCoupon()" />
           <button type="button" onclick="applyCheckoutCoupon()" class="btn btn-primary" style="padding:0.6rem 1rem; font-size:0.85rem; border-radius:6px; min-width:80px; justify-content:center;">Apply</button>
@@ -1458,6 +1746,7 @@ function openCheckoutFromCart() {
   m.style.display = 'flex';
   m.style.opacity = '0';
   setTimeout(() => { m.style.transition='opacity 0.2s'; m.style.opacity='1'; }, 10);
+  renderCheckoutPromoChip();
   if (typeof updateDeliveryPreview === 'function') updateDeliveryPreview();
 }
 
@@ -1498,8 +1787,45 @@ async function submitCartCheckout() {
   let discountAmount = 0;
   let couponInfo = null;
   if (window._appliedCoupon && itemsTotal > 0) {
-    discountAmount = Math.round(itemsTotal * (window._appliedCoupon.discount_percent / 100));
-    couponInfo = window._appliedCoupon;
+    // Enforce 1-time use per customer/device + phone verification
+    if (isCouponLocallyUsed(window._appliedCoupon.code)) {
+      window._appliedCoupon = null;
+      updateCartUI();
+      updateDeliveryPreview();
+      err.textContent = `⚠️ Coupon already redeemed on this device (1-time limit). Total updated.`;
+      err.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = '💳 Proceed to Payment';
+      return;
+    }
+    const freshCoupon = (typeof Coupons !== 'undefined') ? await Coupons.findByCode(window._appliedCoupon.code) : window._appliedCoupon;
+    if (!freshCoupon || !freshCoupon.is_active) {
+      window._appliedCoupon = null;
+      updateCartUI();
+      updateDeliveryPreview();
+      err.textContent = `⚠️ Applied coupon is no longer active. Total updated.`;
+      err.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = '💳 Proceed to Payment';
+      return;
+    }
+    if (isOncePerCustomerCoupon(freshCoupon.code) && typeof Orders !== 'undefined' && typeof Orders.hasPhoneUsedCoupon === 'function') {
+      const usedOnPhone = await Orders.hasPhoneUsedCoupon(phone, freshCoupon.code);
+      if (usedOnPhone) {
+        await markCouponAsUsed(freshCoupon.id, freshCoupon.code);
+        window._appliedCoupon = null;
+        updateCartUI();
+        updateDeliveryPreview();
+        renderCheckoutPromoChip();
+        err.textContent = `⚠️ Coupon ${freshCoupon.code} (1st Order Offer) is WhatsApp number par pehle hi use ho chuka hai. Total updated.`;
+        err.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = '💳 Proceed to Payment';
+        return;
+      }
+    }
+    discountAmount = Math.round(itemsTotal * (freshCoupon.discount_percent / 100));
+    couponInfo = freshCoupon;
   }
   const deliveryInfo = getDeliveryInfo(pincode) || DEFAULT_DELIVERY;
   const isFreeDelivery = itemsTotal >= FREE_DELIVERY_THRESHOLD;
@@ -1532,12 +1858,7 @@ async function submitCartCheckout() {
     const orderId = (res && res.length > 0) ? res[0].id : 'NEW';
     currentDraftOrderId = orderId;
     currentDraftDelivery = deliveryInfo;
-
-    // 1-TIME USE ENFORCEMENT: Deactivate the coupon in DB & mark locally so it can never be used again
-    if (couponInfo) {
-      await markCouponAsUsed(couponInfo.id, couponInfo.code);
-      window._appliedCoupon = null; // reset state
-    }
+    currentDraftCouponInfo = couponInfo ? { id: couponInfo.id, code: couponInfo.code } : null;
     
     // Build WhatsApp message (stored for later when user confirms)
     const E_WAVE = decodeURIComponent("%F0%9F%91%8B");
@@ -1653,6 +1974,10 @@ async function confirmOrderViaWhatsApp() {
     if (currentDraftOrderId && currentDraftOrderId !== 'NEW') {
       Orders.updateStatus(currentDraftOrderId, 'pending').catch(e => console.log('Could not update order status:', e));
     }
+    if (currentDraftCouponInfo) {
+      await markCouponAsUsed(currentDraftCouponInfo.id, currentDraftCouponInfo.code);
+      window._appliedCoupon = null;
+    }
   } catch(e) {
     console.log('Could not update order status:', e);
   }
@@ -1674,6 +1999,7 @@ async function confirmOrderViaWhatsApp() {
   currentDraftOrderId = null;
   currentDraftWaMsg = '';
   currentDraftDelivery = null;
+  currentDraftCouponInfo = null;
 }
 
 // ===== Intercept Static WhatsApp Order Clicks to add Image URL & Format =====
@@ -1758,6 +2084,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadDynamicCategories();
   loadDynamicReviews();
   injectCartUI();
+  loadPublicCouponsData();
   initNavbarActions();
   initFreeDeliveryPopup();
   
@@ -2058,6 +2385,9 @@ function initFreeDeliveryPopup() {
             <h3 class="fd-popup-title">FREE DELIVERY</h3>
             <p class="fd-popup-subtitle">On All Orders Above <span class="fd-highlight">₹1,999</span></p>
             <p class="fd-popup-desc">Get 100% free doorstep delivery across India on all your custom & personalized gift orders!</p>
+            <button type="button" class="fd-coupon-pill" onclick="copyPromoCode('CRAFTED10'); closeFreeDeliveryPopup();">
+              🎟️ <b>1st Order Bonus:</b> Tap to get <b>10% OFF</b> with code <span>CRAFTED10</span>
+            </button>
           </div>
         </div>
       `;

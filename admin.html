@@ -1871,6 +1871,13 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
     <div class="modal-body">
       <div class="fg"><label>Coupon Code *</label><input type="text" class="fctl" id="cpCode" placeholder="CRAFTED10" style="text-transform:uppercase;font-weight:700;" /></div>
       <div class="fg"><label>Discount Percentage (%)</label><input type="number" class="fctl" id="cpPct" placeholder="10" min="1" max="100" /></div>
+      <div class="fg">
+        <label>Usage Rule</label>
+        <select class="fctl" id="cpMode">
+          <option value="once_per_customer">1x Per Customer (Every new buyer gets 1 use, e.g. CRAFTED10)</option>
+          <option value="single_use_global">1x Total Global (Deactivates forever after 1 use)</option>
+        </select>
+      </div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="closeM('couponModal')">Cancel</button>
@@ -2052,7 +2059,7 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
 <!-- Image Cropper -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 
-<script src="js/db.js?v=97"></script>
+<script src="js/db.js?v=98"></script>
 <script>
 // ─── AUTH ────────────────────────────────────────────────────
 function getAdmPass() { 
@@ -3195,34 +3202,76 @@ async function delSubcat(id) {
 async function loadCoupons() {
   document.getElementById('couponsTbl').innerHTML = '<div class="loading-ov"><div class="spinner"></div></div>';
   try {
-    const cps = await Coupons.getAll();
+    const [cps, modes] = await Promise.all([
+      Coupons.getAll(),
+      (typeof Coupons.getModeMap === 'function') ? Coupons.getModeMap() : Promise.resolve({ CRAFTED10: 'once_per_customer' })
+    ]);
     if (!cps.length) {
       document.getElementById('couponsTbl').innerHTML = `<div class="empty"><div class="empty-icon">🎟️</div>No coupons created.<br/><br/><button class="btn btn-primary" onclick="openCouponModal()">➕ Add First Coupon</button></div>`;
       return;
     }
-    const rows = cps.map(c => `
+    const rows = cps.map(c => {
+      const codeUpper = String(c.code || '').toUpperCase();
+      const mode = modes[codeUpper] || (codeUpper === 'CRAFTED10' ? 'once_per_customer' : 'single_use_global');
+      const modeBadge = mode === 'once_per_customer'
+        ? '<span class="bdg bdg-done" style="background:rgba(212,175,55,0.15);color:var(--gold);border-color:rgba(212,175,55,0.35);">1x Per Customer</span>'
+        : '<span class="bdg" style="background:rgba(255,255,255,0.06);color:var(--text2);">1x Global</span>';
+      return `
       <tr>
         <td><b style="color:var(--gold);">${c.code}</b></td>
         <td><b>${c.discount_percent}% OFF</b></td>
+        <td>${modeBadge}</td>
         <td><span class="bdg ${c.is_active?'bdg-done':'bdg-canc'}">${c.is_active?'ACTIVE':'INACTIVE'}</span></td>
-        <td class="act-cell"><button class="btn btn-danger btn-icon btn-sm" data-name="${(c.code||'').replace(/"/g, '&quot;')}" onclick="confDel('coupon',${c.id},this.getAttribute('data-name'))">🗑️</button></td>
-      </tr>`).join('');
-    document.getElementById('couponsTbl').innerHTML = `<table><thead><tr><th>Code</th><th>Discount</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`;
+        <td class="act-cell">
+          <button class="btn btn-ghost btn-sm" onclick="toggleCouponActive(${c.id}, ${!c.is_active})" title="${c.is_active?'Pause':'Activate'}">${c.is_active?'⏸️ Pause':'✅ Activate'}</button>
+          <button class="btn btn-ghost btn-sm" data-code="${codeUpper}" data-mode="${mode}" onclick="toggleCouponMode(this.getAttribute('data-code'), this.getAttribute('data-mode'))" title="Switch 1x Per Customer vs 1x Global">🔁 Rule</button>
+          <button class="btn btn-danger btn-icon btn-sm" data-name="${(c.code||'').replace(/"/g, '&quot;')}" onclick="confDel('coupon',${c.id},this.getAttribute('data-name'))">🗑️</button>
+        </td>
+      </tr>`;
+    }).join('');
+    document.getElementById('couponsTbl').innerHTML = `<table><thead><tr><th>Code</th><th>Discount</th><th>Rule</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`;
   } catch(e) { document.getElementById('couponsTbl').innerHTML = `<div class="empty">Error loading coupons.</div>`; }
+}
+
+async function toggleCouponActive(id, nextActive) {
+  try {
+    await Coupons.update(id, { is_active: !!nextActive });
+    toast(nextActive ? '✅ Coupon activated!' : '⏸️ Coupon paused', 'success');
+    loadCoupons();
+  } catch(e) { toast('❌ Error: ' + e.message, 'error'); }
+}
+
+async function toggleCouponMode(code, curMode) {
+  try {
+    const map = await Coupons.getModeMap();
+    const next = curMode === 'once_per_customer' ? 'single_use_global' : 'once_per_customer';
+    map[code] = next;
+    await SiteSettings.set('coupon_modes', JSON.stringify(map));
+    toast(`✅ ${code}: ${next === 'once_per_customer' ? '1x Per Customer' : '1x Global'}`, 'success');
+    loadCoupons();
+  } catch(e) { toast('❌ Error: ' + e.message, 'error'); }
 }
 
 function openCouponModal() {
   document.getElementById('cpCode').value = '';
   document.getElementById('cpPct').value = '10';
+  const modeEl = document.getElementById('cpMode');
+  if (modeEl) modeEl.value = 'once_per_customer';
   openM('couponModal');
 }
 
 async function saveCoupon() {
   const code = document.getElementById('cpCode').value.trim().toUpperCase();
   const pct  = parseInt(document.getElementById('cpPct').value) || 10;
+  const mode = (document.getElementById('cpMode') ? document.getElementById('cpMode').value : 'once_per_customer');
   if (!code) { toast('❌ Code required!', 'error'); return; }
   try {
     await Coupons.create({ code, discount_percent: pct, is_active: true });
+    if (typeof Coupons.getModeMap === 'function') {
+      const map = await Coupons.getModeMap();
+      map[code] = mode;
+      await SiteSettings.set('coupon_modes', JSON.stringify(map));
+    }
     toast('✅ Coupon created!', 'success');
     closeM('couponModal');
     loadCoupons();
