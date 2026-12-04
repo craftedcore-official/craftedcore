@@ -1492,18 +1492,18 @@ function injectCartUI() {
 
   <!-- Checkout Modal -->
   <div class="modal-bd" id="frontOrderModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center; padding:1rem; overflow-y:auto;">
-    <div class="modal" style="background:var(--bg-secondary); border:1px solid rgba(212,175,55,0.3); border-radius:12px; width:100%; max-width:600px; padding:2rem; position:relative; box-shadow:0 15px 50px rgba(0,0,0,0.7); margin:auto;">
-      <button onclick="document.getElementById('frontOrderModal').style.display='none'" style="position:absolute; top:1.2rem; right:1.5rem; background:none; border:none; color:#aaa; font-size:1.8rem; cursor:pointer; transition:color 0.2s;" onmouseover="this.style.color='white'" onmouseout="this.style.color='#aaa'">&times;</button>
-      <h2 style="margin-bottom:1.5rem; color:var(--gold); font-size:1.6rem; text-align:center; font-weight:600;">Checkout Details</h2>
+    <div class="modal cc-checkout-modal" style="background:var(--bg-secondary); border:1px solid rgba(212,175,55,0.3); border-radius:12px; width:100%; max-width:600px; padding:2rem; position:relative; box-shadow:0 15px 50px rgba(0,0,0,0.7); margin:auto;">
+      <button onclick="document.getElementById('frontOrderModal').style.display='none'" aria-label="Close" style="position:absolute; top:0.85rem; right:0.9rem; width:40px; height:40px; display:flex; align-items:center; justify-content:center; background:none; border:none; color:#aaa; font-size:1.8rem; cursor:pointer; transition:color 0.2s;" onmouseover="this.style.color='white'" onmouseout="this.style.color='#aaa'">&times;</button>
+      <h2 style="margin-bottom:1.25rem; color:var(--gold); font-size:1.45rem; text-align:center; font-weight:600;">Checkout Details</h2>
       
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1rem;">
+      <div class="cc-checkout-grid">
         <div>
           <label style="display:block; font-size:0.85rem; margin-bottom:0.4rem; color:#bbb;">Full Name *</label>
-          <input type="text" id="foName" style="width:100%; padding:0.8rem; background:rgba(0,0,0,0.4); border:1px solid #444; border-radius:6px; color:white; font-size:0.95rem; outline:none; transition:border 0.2s;" onfocus="this.style.borderColor='var(--gold)'" onblur="this.style.borderColor='#444'" placeholder="John Doe" />
+          <input type="text" id="foName" autocomplete="name" style="width:100%; padding:0.8rem; background:rgba(0,0,0,0.4); border:1px solid #444; border-radius:6px; color:white; font-size:0.95rem; outline:none; transition:border 0.2s;" onfocus="this.style.borderColor='var(--gold)'" onblur="this.style.borderColor='#444'" placeholder="John Doe" />
         </div>
         <div>
           <label style="display:block; font-size:0.85rem; margin-bottom:0.4rem; color:#bbb;">WhatsApp Number *</label>
-          <input type="text" id="foPhone" style="width:100%; padding:0.8rem; background:rgba(0,0,0,0.4); border:1px solid #444; border-radius:6px; color:white; font-size:0.95rem; outline:none; transition:border 0.2s;" onfocus="this.style.borderColor='var(--gold)'" onblur="this.style.borderColor='#444'" placeholder="+91 0000000000" />
+          <input type="tel" id="foPhone" inputmode="tel" autocomplete="tel" style="width:100%; padding:0.8rem; background:rgba(0,0,0,0.4); border:1px solid #444; border-radius:6px; color:white; font-size:0.95rem; outline:none; transition:border 0.2s;" onfocus="this.style.borderColor='var(--gold)'" onblur="this.style.borderColor='#444'" placeholder="+91 0000000000" />
         </div>
       </div>
       
@@ -1519,7 +1519,7 @@ function injectCartUI() {
       
       <div style="margin-bottom:1rem;">
         <label style="display:block; font-size:0.85rem; margin-bottom:0.4rem; color:#bbb;">Pincode *</label>
-        <input type="text" id="foPincode" maxlength="6" style="width:100%; padding:0.8rem; background:rgba(0,0,0,0.4); border:1px solid #444; border-radius:6px; color:white; font-size:0.95rem; outline:none; transition:border 0.2s;" onfocus="this.style.borderColor='var(--gold)'" onblur="this.style.borderColor='#444'" placeholder="e.g. 380001" oninput="updateDeliveryPreview()" />
+        <input type="text" id="foPincode" inputmode="numeric" maxlength="6" autocomplete="postal-code" style="width:100%; padding:0.8rem; background:rgba(0,0,0,0.4); border:1px solid #444; border-radius:6px; color:white; font-size:0.95rem; outline:none; transition:border 0.2s;" onfocus="this.style.borderColor='var(--gold)'" onblur="this.style.borderColor='#444'" placeholder="e.g. 380001" oninput="updateDeliveryPreview()" />
       </div>
 
       <!-- Checkout Coupon Box -->
@@ -1571,16 +1571,16 @@ function injectCartUI() {
 
   <!-- UPI Payment Modal -->
   <div class="modal-bd" id="upiPayModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.9); z-index:10000; align-items:center; justify-content:center; padding:1rem; overflow-y:auto;">
-    <div class="modal" style="background:var(--bg-secondary); border:1px solid rgba(212,175,55,0.3); border-radius:16px; width:100%; max-width:440px; padding:2rem; position:relative; box-shadow:0 20px 60px rgba(0,0,0,0.8); margin:auto; text-align:center;">
-      <button onclick="closeUpiModal()" style="position:absolute; top:1rem; right:1.2rem; background:none; border:none; color:#aaa; font-size:1.8rem; cursor:pointer;" onmouseover="this.style.color='white'" onmouseout="this.style.color='#aaa'">&times;</button>
+    <div class="modal cc-upi-modal" style="background:var(--bg-secondary); border:1px solid rgba(212,175,55,0.3); border-radius:16px; width:100%; max-width:440px; padding:2rem; position:relative; box-shadow:0 20px 60px rgba(0,0,0,0.8); margin:auto; text-align:center;">
+      <button onclick="closeUpiModal()" aria-label="Close" style="position:absolute; top:0.75rem; right:0.85rem; width:40px; height:40px; display:flex; align-items:center; justify-content:center; background:none; border:none; color:#aaa; font-size:1.8rem; cursor:pointer;" onmouseover="this.style.color='white'" onmouseout="this.style.color='#aaa'">&times;</button>
       
       <div style="font-size:1.5rem; margin-bottom:0.3rem;">💳</div>
       <h2 style="color:var(--gold); font-size:1.4rem; font-weight:700; margin-bottom:0.3rem;">Complete Payment</h2>
-      <p style="color:var(--text2); font-size:0.85rem; margin-bottom:1.5rem;">Order <span id="upiOrderId" style="color:var(--gold);">#—</span></p>
+      <p style="color:var(--text2); font-size:0.85rem; margin-bottom:1.25rem;">Order <span id="upiOrderId" style="color:var(--gold);">#—</span></p>
       
       <!-- QR Code -->
-      <div style="background:white; border-radius:12px; padding:1rem; display:inline-block; margin-bottom:1.2rem; box-shadow:0 8px 25px rgba(0,0,0,0.4);">
-        <img id="upiQrImg" src="" alt="Scan & Pay via UPI" style="width:200px; height:200px; display:block;" />
+      <div style="background:white; border-radius:12px; padding:0.85rem; display:inline-block; margin-bottom:1.1rem; box-shadow:0 8px 25px rgba(0,0,0,0.4);">
+        <img id="upiQrImg" class="cc-upi-qr cc-qr-img" src="" alt="Scan & Pay via UPI" style="width:200px; height:200px; display:block;" />
       </div>
       
       <!-- Amount -->
