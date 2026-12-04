@@ -645,8 +645,8 @@
   </div>
 
     <script src="js/analytics.js?v=2" defer></script>
-<script src="js/db.js?v=93"></script>
-  <script src="js/main_v3.js?v=93"></script>
+<script src="js/db.js?v=94"></script>
+  <script src="js/main_v3.js?v=94"></script>
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
       const urlParams = new URLSearchParams(window.location.search);
@@ -715,6 +715,12 @@
       });
       var canonicalEl = document.querySelector('link[rel="canonical"]');
       if (canonicalEl) canonicalEl.setAttribute('href', productUrl);
+      var metaDescEl = document.querySelector('meta[name="description"]');
+      if (metaDescEl) metaDescEl.setAttribute('content', effectiveDesc);
+      if (customProdSeo && customProdSeo.kw) {
+        var metaKwEl = document.querySelector('meta[name="keywords"]');
+        if (metaKwEl) metaKwEl.setAttribute('content', customProdSeo.kw);
+      }
 
       let urls = p.image_url ? p.image_url.split(',').map(u => u.trim()).filter(u => u) : ['images/product_mug.jpg'];
       if (urls.length === 0) urls = ['images/product_mug.jpg'];
@@ -851,27 +857,29 @@
 
 
       try {
-        const ldScript = document.createElement('script');
-        ldScript.type = 'application/ld+json';
-        ldScript.innerHTML = JSON.stringify({
-          "@context": "https://schema.org/",
-          "@type": "Product",
-          "name": p.name || 'Product',
-          "image": urls,
-          "description": (customProdSeo && customProdSeo.desc) ? customProdSeo.desc : (p.description || 'Custom Product'),
-          "sku": p.sku || ('CC-' + p.id),
-          "category": p.category_name || 'Custom Gifts',
-          "brand": { "@type": "Brand", "name": "CraftedCore" },
-          "offers": {
-            "@type": "Offer",
-            "url": productUrl,
-            "priceCurrency": "INR",
-            "price": p.price || 0,
-            "availability": "https://schema.org/InStock",
-            "itemCondition": "https://schema.org/NewCondition"
-          }
-        });
-        document.head.appendChild(ldScript);
+        if (!document.getElementById('ssr-product-ld')) {
+          const ldScript = document.createElement('script');
+          ldScript.type = 'application/ld+json';
+          ldScript.innerHTML = JSON.stringify({
+            "@context": "https://schema.org/",
+            "@type": "Product",
+            "name": p.name || 'Product',
+            "image": urls,
+            "description": (customProdSeo && customProdSeo.desc) ? customProdSeo.desc : (p.description || 'Custom Product'),
+            "sku": p.sku || ('CC-' + p.id),
+            "category": p.category_name || 'Custom Gifts',
+            "brand": { "@type": "Brand", "name": "CraftedCore" },
+            "offers": {
+              "@type": "Offer",
+              "url": productUrl,
+              "priceCurrency": "INR",
+              "price": p.price || 0,
+              "availability": "https://schema.org/InStock",
+              "itemCondition": "https://schema.org/NewCondition"
+            }
+          });
+          document.head.appendChild(ldScript);
+        }
       } catch (err) {}
 
 
