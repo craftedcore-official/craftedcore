@@ -1241,11 +1241,36 @@
           </div>
 
           <div id="seoForm" style="display:none; margin-top:1.5rem;">
+            <!-- Product Photo AI SEO Scanner -->
+            <div style="background:linear-gradient(135deg, rgba(200,138,88,0.09), rgba(200,138,88,0.02)); border:1px solid var(--border); border-radius:12px; padding:1rem; margin-bottom:1.1rem;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; margin-bottom:0.8rem;">
+                <div>
+                  <strong style="color:var(--gold); font-size:0.92rem;">📸 AI Photo SEO Scanner</strong>
+                  <div style="font-size:0.76rem; color:var(--text3);">Product photo add karein — AI photo ko scan karke SEO Title, Description &amp; Keywords generate karega (bina title likhe!)</div>
+                </div>
+                <button type="button" class="btn" style="background:linear-gradient(135deg, var(--gold-d), var(--gold)); color:#fff; font-weight:700;" onclick="autoSeoWithGemini(true)" id="btnScanSeoPhoto">
+                  📸✨ Scan Photo for SEO
+                </button>
+              </div>
+              <div style="display:flex; gap:1rem; align-items:center; flex-wrap:wrap;">
+                <div class="img-upload" id="seoUA" style="flex:1; min-width:220px; padding:1rem;" ondragover="onDrag(event,'seoUA')" ondragleave="offDrag('seoUA')" ondrop="onDropSeoImg(event)">
+                  <input type="file" id="seoScanFile" accept="image/*" onchange="handleSeoPhotoUpload(this.files[0])" />
+                  <div class="up-icon" id="seoUIcon" style="font-size:1.5rem;">📸</div>
+                  <div class="up-text" id="seoUText" style="font-size:0.82rem;">Click or drag product photo to scan for SEO</div>
+                  <div class="prog-wrap" id="seoPW"><div class="prog-bar" id="seoPB"></div></div>
+                </div>
+                <div id="seoScanPreviewWrap" style="display:none; align-items:center; gap:0.6rem; flex-wrap:wrap;">
+                  <img id="seoScanPreviewImg" src="" alt="Product photo preview" style="width:84px; height:84px; object-fit:cover; border-radius:10px; border:2px solid var(--gold); background:#111;" />
+                  <div id="seoProdThumbs" style="display:flex; gap:0.4rem; flex-wrap:wrap; max-width:260px;"></div>
+                </div>
+              </div>
+            </div>
+
             <!-- AI Action Buttons Bar -->
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.8rem; margin-bottom:1.5rem; background:rgba(200,138,88,0.06); padding:0.8rem 1rem; border-radius:12px; border:1px solid var(--border);">
               <div>
                 <strong style="color:var(--gold); font-size:0.9rem;">✨ Automated AI Optimizer</strong>
-                <div style="font-size:0.75rem; color:var(--text3);">One-click AI creates high-ranking Google title, meta description & keywords</div>
+                <div style="font-size:0.75rem; color:var(--text3);">Scans product photo with AI Vision (or page details) to build Google title, meta description &amp; keywords</div>
               </div>
               <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                 <button class="btn" style="background:linear-gradient(135deg, var(--gold-d), var(--gold)); color:#fff;" onclick="autoSeoWithGemini()" id="btnAutoSeo">
@@ -1294,7 +1319,7 @@
             <!-- Social Share Image -->
             <div class="fg">
               <label>🖼️ Social Share Image URL (OG Image for WhatsApp, Instagram, Facebook preview)</label>
-              <input type="text" class="fctl" id="seoImg" placeholder="https://craftedcore.in/images/og-hero.jpg" oninput="calcSeoScore()" />
+              <input type="text" class="fctl" id="seoImg" placeholder="https://craftedcore.in/images/og-hero.jpg" oninput="calcSeoScore();updateSeoPreviewFromUrl(this.value);" />
             </div>
 
             <!-- Bottom Actions -->
@@ -1575,6 +1600,15 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
         </div>
         <input type="text" class="fctl" id="pUrlIn" placeholder="https://..." style="display:none;margin-top:.4rem;" onchange="previewProdUrl(this.value)" />
         <div id="pGallery" style="display:flex;gap:.6rem;margin-top:.6rem;overflow-x:auto;padding-bottom:4px;"></div>
+        <div style="margin-top:.55rem;display:flex;gap:.65rem;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="btn" id="btnScanProdAI" style="background:linear-gradient(135deg,var(--gold-d),var(--gold));color:#fff;font-size:.8rem;padding:.45rem .85rem;border-radius:10px;font-weight:700;" onclick="autoGenerateAI(this)">
+            📸✨ Scan Photo with AI (Auto Title, Desc &amp; SEO)
+          </button>
+          <label style="display:flex;align-items:center;gap:.35rem;font-size:.76rem;color:var(--text2);cursor:pointer;" title="Automatically scan photo after uploading when Product Name is empty">
+            <input type="checkbox" id="pAutoScanToggle" onchange="try{localStorage.setItem('cc_auto_scan_upload', this.checked?'1':'0')}catch(e){}" />
+            Auto-scan on photo upload
+          </label>
+        </div>
       </div>
       <div class="fr2">
         <div class="fg"><label>Name *</label><input type="text" class="fctl" id="pName" placeholder="Custom Black Mug" /></div>
@@ -1648,7 +1682,14 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
         <div class="bdg-presets" id="custPresetsCont" style="margin-top:0.4rem;"></div>
       </div>
       <div class="card" style="margin-bottom:1rem;background:var(--bg3);padding:1rem;border-radius:var(--r);border:1px solid var(--border);">
-        <div class="card-title" style="font-size:0.9rem;font-weight:700;margin-bottom:0.6rem;">🚀 SEO Details (Optional)</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;gap:0.5rem;flex-wrap:wrap;">
+          <div class="card-title" style="font-size:0.9rem;font-weight:700;margin:0;">🚀 SEO Details (Optional)</div>
+          <button type="button" class="btn" style="padding:0.25rem 0.6rem;font-size:0.75rem;background:linear-gradient(135deg,var(--gold-d),var(--gold));color:#fff;font-weight:700;" onclick="autoGenerateAI(this)">📸✨ Scan Photo for SEO</button>
+        </div>
+        <div class="fg">
+          <label>SEO Focus Keyword</label>
+          <input type="text" class="fctl" id="pSeoFocusKw" placeholder="e.g. custom black photo mug" />
+        </div>
         <div class="fg">
           <label>SEO Meta Title</label>
           <input type="text" class="fctl" id="pSeoTitle" placeholder="Leave blank to use default name" />
@@ -1996,7 +2037,7 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
 <!-- Image Cropper -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 
-<script src="js/db.js?v=91"></script>
+<script src="js/db.js?v=92"></script>
 <script>
 // ─── AUTH ────────────────────────────────────────────────────
 function getAdmPass() { 
@@ -2057,7 +2098,7 @@ function showPage(n, btn) {
   if (n === 'editor')     loadEditor();
   if (n === 'settings')   loadSettings();
   if (n === 'analytics')  loadAnalyticsDashboard();
-  if (n === 'seo')        loadSeoData();
+  if (n === 'seo')        initSeoDropdown();
 }
 function showEdTab(n, btn) {
   document.querySelectorAll('#page-editor .tab-pane').forEach(p => p.classList.remove('active'));
@@ -2477,7 +2518,7 @@ async function togFeat(id, val) {
 }
 
 function openProdModal() {
-  ['pmId','pName','pPrice','pBadge','pDesc','pWA','pImgUrl','pColors','pCustOptions','pInputFields','pTags','pSeoTitle','pSeoDesc','pSeoKw','pSku'].forEach(id => {
+  ['pmId','pName','pPrice','pBadge','pDesc','pWA','pImgUrl','pColors','pCustOptions','pInputFields','pTags','pSeoFocusKw','pSeoTitle','pSeoDesc','pSeoKw','pSku'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -2487,6 +2528,13 @@ function openProdModal() {
   if (pFeat) pFeat.checked = false;
   const pPhotoUpload = document.getElementById('pPhotoUpload');
   if (pPhotoUpload) pPhotoUpload.checked = false;
+  const pAutoScan = document.getElementById('pAutoScanToggle');
+  if (pAutoScan) {
+    try {
+      const pref = localStorage.getItem('cc_auto_scan_upload');
+      pAutoScan.checked = pref !== null ? pref === '1' : true;
+    } catch(e) { pAutoScan.checked = true; }
+  }
   document.querySelectorAll('.sc-chk').forEach(c => c.checked = false);
   window.pgImageColors = {};
   const pF = document.getElementById('pFile'); if (pF) pF.value = '';
@@ -2511,6 +2559,7 @@ function editProd(id) {
   document.getElementById('pFeat').checked = !!p.is_featured;
   document.getElementById('pSku').value = p.sku || '';
 
+  if (document.getElementById('pSeoFocusKw')) document.getElementById('pSeoFocusKw').value = '';
   if (document.getElementById('pSeoTitle')) document.getElementById('pSeoTitle').value = '';
   if (document.getElementById('pSeoDesc')) document.getElementById('pSeoDesc').value = '';
   if (document.getElementById('pSeoKw')) document.getElementById('pSeoKw').value = '';
@@ -2520,6 +2569,7 @@ function editProd(id) {
       const seoDb = settings.seo_data ? JSON.parse(settings.seo_data) : {};
       const prodSeo = seoDb['prod_' + p.id];
       if (prodSeo) {
+        if (document.getElementById('pSeoFocusKw')) document.getElementById('pSeoFocusKw').value = prodSeo.focus_kw || prodSeo.focusKw || '';
         if (document.getElementById('pSeoTitle')) document.getElementById('pSeoTitle').value = prodSeo.title || '';
         if (document.getElementById('pSeoDesc')) document.getElementById('pSeoDesc').value = prodSeo.desc || '';
         if (document.getElementById('pSeoKw')) document.getElementById('pSeoKw').value = prodSeo.kw || '';
@@ -2609,17 +2659,28 @@ async function saveProd() {
     }
 
     // Save SEO if fields exist
+    const seoFocusEl = document.getElementById('pSeoFocusKw');
     const seoTitleEl = document.getElementById('pSeoTitle');
     const seoDescEl  = document.getElementById('pSeoDesc');
     const seoKwEl    = document.getElementById('pSeoKw');
+    const fk = seoFocusEl ? seoFocusEl.value.trim() : '';
     const t = seoTitleEl ? seoTitleEl.value.trim() : '';
     const d = seoDescEl  ? seoDescEl.value.trim()  : '';
     const k = seoKwEl    ? seoKwEl.value.trim()    : '';
-    if (savedProdId && (t || d || k)) {
+    const mainImg = data.image_url ? data.image_url.split(',')[0].trim() : '';
+    if (savedProdId && (fk || t || d || k || mainImg)) {
       try {
         const settings = await SiteSettings.getAll();
         const seoDb = settings.seo_data ? JSON.parse(settings.seo_data) : {};
-        seoDb['prod_' + savedProdId] = Object.assign(seoDb['prod_' + savedProdId] || {}, { title: t, desc: d, kw: k });
+        const prev = seoDb['prod_' + savedProdId] || {};
+        seoDb['prod_' + savedProdId] = Object.assign(prev, {
+          ...(fk ? { focus_kw: fk } : {}),
+          ...(t ? { title: t } : {}),
+          ...(d ? { desc: d } : {}),
+          ...(k ? { kw: k } : {}),
+          ...(mainImg && (!prev.img || prev.img.includes('og-hero.jpg')) ? { img: mainImg } : {}),
+          updated_at: new Date().toISOString()
+        });
         await SiteSettings.set('seo_data', JSON.stringify(seoDb));
       } catch(seoErr) { console.error('SEO save error:', seoErr); }
     }
@@ -2627,6 +2688,7 @@ async function saveProd() {
     toast(id ? '✅ Product updated!' : '✅ Product added successfully!', 'success');
     closeM('prodModal');
     await loadProds();
+    if (typeof initSeoDropdown === 'function') initSeoDropdown();
     loadDash();
   } catch(e) {
     console.error(e);
@@ -3561,7 +3623,9 @@ async function doCropAndUpload() {
     if (target === 'product') {
       document.getElementById('pPW').style.display = 'block';
       try {
+        const previewDataUrl = await blobToDataUrl(blob).catch(() => '');
         const url = await uploadImage(file, pct => { document.getElementById('pPB').style.width = pct + '%'; });
+        if (previewDataUrl) window._aiImageCache[url] = previewDataUrl;
         let curr = document.getElementById('pImgUrl').value.split(',').filter(s=>s);
         curr.push(url);
         document.getElementById('pImgUrl').value = curr.join(',');
@@ -3571,6 +3635,8 @@ async function doCropAndUpload() {
         // Process next file in queue if multi-crop
         if (window._prodFileQueue && window._prodFileQueue.length > 0) {
           setTimeout(() => prodUpload(window._prodFileQueue.shift()), 300);
+        } else {
+          maybeAutoScanProdUpload();
         }
       } catch(e) { console.error(e); document.getElementById('qoPW').style.display = 'none'; document.getElementById('cPW').style.display = 'none'; document.getElementById('pPW').style.display = 'none'; document.getElementById('heroPW').style.display = 'none'; document.getElementById('logoPW').style.display = 'none'; toast('❌ Upload failed', 'error'); }
     } else if (target === 'category') {
@@ -3601,6 +3667,17 @@ async function doCropAndUpload() {
 
 function catUpload(file) { openCropModal(file, 'category'); }
 function prodUpload(file) { openCropModal(file, 'product'); }
+
+window._aiImageCache = window._aiImageCache || {};
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = e => resolve(e.target.result);
+    fr.onerror = reject;
+    fr.readAsDataURL(blob);
+  });
+}
 
 // Helper: fast client-side image compression to max 1200px (makes upload 10x faster)
 function compressImageForUpload(file, maxDim = 1200, quality = 0.85) {
@@ -3646,6 +3723,22 @@ function compressImageForUpload(file, maxDim = 1200, quality = 0.85) {
   });
 }
 
+// Trigger photo scan automatically if toggle enabled & product title empty & Gemini key saved
+async function maybeAutoScanProdUpload() {
+  try {
+    const autoScanEl = document.getElementById('pAutoScanToggle');
+    const nameEl = document.getElementById('pName');
+    const imgEl = document.getElementById('pImgUrl');
+    if (!autoScanEl || !autoScanEl.checked) return;
+    if (!imgEl || !imgEl.value.trim()) return;
+    if (nameEl && nameEl.value.trim()) return; // don't overwrite an already-entered title
+    const key = await getGeminiKey(true);
+    if (!key) return;
+    const scanBtn = document.getElementById('btnScanProdAI');
+    if (scanBtn) autoGenerateAI(scanBtn);
+  } catch(e) {}
+}
+
 // Handle multiple file selection (Direct, fast multi-image upload)
 async function handleProdFiles(files) {
   if (!files || !files.length) return;
@@ -3674,10 +3767,12 @@ async function quickProdUpload(files) {
     try {
       if (uText) uText.textContent = `⚡ Uploading image ${idx + 1} of ${total}...`;
       const fileToUpload = await compressImageForUpload(rawFile, 1200, 0.85);
+      const cachedDataUrl = await blobToDataUrl(fileToUpload).catch(() => '');
       const url = await uploadImage(fileToUpload, pct => {
         const overall = Math.round((idx + pct / 100) / total * 100);
         if (pb) pb.style.width = Math.max(10, overall) + '%';
       });
+      if (cachedDataUrl) window._aiImageCache[url] = cachedDataUrl;
       let curr = document.getElementById('pImgUrl').value.split(',').map(s=>s.trim()).filter(s=>s);
       curr.push(url);
       document.getElementById('pImgUrl').value = curr.join(',');
@@ -3704,6 +3799,7 @@ async function quickProdUpload(files) {
     toast(`⚠️ ${done} uploaded, ${failed} failed: ${lastErr}`, 'warning');
   } else {
     toast(`✅ ${done} image${done > 1 ? 's' : ''} uploaded successfully!`, 'success');
+    if (done > 0) maybeAutoScanProdUpload();
   }
 }
 
@@ -3758,7 +3854,7 @@ function confDel(type, id, name) {
       if (type === 'review')   await Reviews.delete(id);
       toast('🗑️ Deleted!', 'success');
       closeM('confModal');
-      if (type === 'product')  loadProds();
+      if (type === 'product')  { await loadProds(); if (typeof initSeoDropdown === 'function') initSeoDropdown(); }
       if (type === 'category') loadCats();
       if (type === 'order')    loadOrders();
       if (type === 'coupon')   loadCoupons();
@@ -3782,105 +3878,225 @@ function toast(msg, type = 'info') {
   setTimeout(() => el.remove(), 3500);
 }
 
-async function autoGenerateAI(btn) {
-  let key = (localStorage.getItem('cc_gemini_key') || '').trim();
+async function getGeminiKey(silent = false) {
+  let key = '';
+  try { key = (localStorage.getItem('cc_gemini_key') || '').trim(); } catch(e) {}
   if (!key) {
     try {
       key = (await SiteSettings.get('gemini_api_key') || '').trim();
       if (key) localStorage.setItem('cc_gemini_key', key);
     } catch(e) {}
   }
-  if (!key) {
-    toast('❌ Please add your Gemini API Key in AI Settings first!', 'error');
-    const aiBtn = Array.from(document.querySelectorAll('.tab-btn')).find(b => b.textContent.includes('AI Settings'));
-    showStTab('ai', aiBtn);
-    const setBtn = Array.from(document.querySelectorAll('.nav-btn')).find(b => b.textContent.includes('Settings'));
-    showTab('settings', setBtn);
+  if (!key && !silent) {
+    toast('❌ Please add your Gemini API Key in Settings → AI Settings first!', 'error');
+    closeM('prodModal');
+    const setBtn = document.getElementById('nav-settings');
+    showPage('settings', setBtn);
+    const aiBtn = Array.from(document.querySelectorAll('#page-settings .tab-btn')).find(b => b.textContent.includes('AI Settings'));
+    if (aiBtn) showStTab('ai', aiBtn);
+  }
+  return key;
+}
+
+async function imageSourceToGeminiPart(src) {
+  if (!src) return null;
+  let dataUrl = '';
+  if (typeof src === 'string') {
+    const trimmed = src.trim();
+    if (!trimmed) return null;
+    if (trimmed.startsWith('data:image/')) {
+      dataUrl = trimmed;
+    } else if (window._aiImageCache && window._aiImageCache[trimmed]) {
+      dataUrl = window._aiImageCache[trimmed];
+    } else {
+      const res = await fetch(trimmed, { mode: 'cors' });
+      if (!res.ok) throw new Error(`HTTP ${res.status} fetching image`);
+      const rawBlob = await res.blob();
+      const resized = await compressImageForUpload(new File([rawBlob], 'scan.jpg', { type: rawBlob.type || 'image/jpeg' }), 1024, 0.82);
+      dataUrl = await blobToDataUrl(resized);
+      window._aiImageCache[trimmed] = dataUrl;
+    }
+  } else if (src instanceof Blob) {
+    const resized = await compressImageForUpload(src, 1024, 0.82);
+    dataUrl = await blobToDataUrl(resized);
+  }
+  const match = /^data:([^;]+);base64,(.+)$/.exec(dataUrl);
+  if (!match) return null;
+  return { inlineData: { mimeType: match[1] || 'image/jpeg', data: match[2] } };
+}
+
+function extractJsonFromGeminiResponse(data) {
+  const candidate = data?.candidates?.[0];
+  const parts = candidate?.content?.parts || [];
+  const textPart = parts.find(p => p.text && !p.thought) || parts.find(p => p.text) || parts[0];
+  const rawText = textPart ? (textPart.text || '') : '';
+  let cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+  const startIdx = cleaned.indexOf('{');
+  const endIdx = cleaned.lastIndexOf('}');
+  if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
+    cleaned = cleaned.substring(startIdx, endIdx + 1);
+  }
+  return JSON.parse(cleaned);
+}
+
+async function callGeminiJSON({ prompt, imageSources = [], apiKey }) {
+  const imageParts = [];
+  let imgLoadErr = '';
+  for (const src of (imageSources || []).slice(0, 3)) {
+    try {
+      const part = await imageSourceToGeminiPart(src);
+      if (part) imageParts.push(part);
+    } catch(e) {
+      imgLoadErr = e.message || 'Image fetch failed';
+      console.warn('Skipping image for AI scan:', src, imgLoadErr);
+    }
+  }
+  if (imageSources && imageSources.length > 0 && imageParts.length === 0) {
+    throw new Error('Could not read product image for scanning (' + (imgLoadErr || 'CORS/network error') + '). Try uploading the photo directly.');
+  }
+
+  const parts = [...imageParts, { text: prompt }];
+  const modelsToTry = [
+    'gemini-3.5-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-flash-latest',
+    'gemini-flash-lite-latest',
+    'gemini-2.5-flash',
+    'gemini-3.6-flash',
+    'gemini-3.8-flash',
+    'gemini-3.1-flash-lite'
+  ];
+
+  // Discover dynamic fallback model if all static names fail
+  let triedDynamic = false;
+  const invokeModel = async (model, useJsonMime = true) => {
+    const body = { contents: [{ parts }] };
+    if (useJsonMime) body.generationConfig = { responseMimeType: 'application/json', temperature: 0.4 };
+    else body.generationConfig = { temperature: 0.4 };
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=` + encodeURIComponent(apiKey), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (res.ok) {
+      const d = await res.json();
+      if (d && d.candidates && d.candidates.length > 0) return d;
+    }
+    const errBody = await res.json().catch(() => null);
+    const msg = errBody?.error?.message || `HTTP ${res.status}`;
+    if (useJsonMime && res.status === 400 && /responseMimeType|JSON/i.test(msg)) {
+      return await invokeModel(model, false);
+    }
+    throw new Error(msg);
+  };
+
+  let lastError = null;
+  for (const model of modelsToTry) {
+    try {
+      const data = await invokeModel(model, true);
+      return extractJsonFromGeminiResponse(data);
+    } catch(err) {
+      lastError = err.message;
+      console.warn(`Model ${model} error:`, lastError);
+    }
+  }
+
+  if (!triedDynamic) {
+    triedDynamic = true;
+    try {
+      const mRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey));
+      if (mRes.ok) {
+        const mData = await mRes.json();
+        const candidateModel = (mData.models || []).find(m =>
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent') &&
+          /flash|gemini/i.test(m.name)
+        );
+        if (candidateModel) {
+          const cleanModel = candidateModel.name.replace(/^models\//, '');
+          const data = await invokeModel(cleanModel, true);
+          return extractJsonFromGeminiResponse(data);
+        }
+      }
+    } catch(dynErr) {
+      lastError = dynErr.message || lastError;
+    }
+  }
+
+  throw new Error(lastError || 'No response from AI models');
+}
+
+async function autoGenerateAI(btn) {
+  const key = await getGeminiKey(false);
+  if (!key) return;
+
+  const name = (document.getElementById('pName')?.value || '').trim();
+  const imgUrls = (document.getElementById('pImgUrl')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
+  const priceVal = (document.getElementById('pPrice')?.value || '').trim();
+  const catSel = document.getElementById('pCat');
+  const catLabel = (catSel && catSel.selectedIndex > 0) ? catSel.options[catSel.selectedIndex].text.trim() : '';
+
+  if (!imgUrls.length && !name) {
+    toast('❌ Please upload Product Photo or enter Product Name first!', 'error');
     return;
   }
-  const name = document.getElementById('pName').value.trim();
-  if (!name) { toast('❌ Please enter Product Name first', 'error'); return; }
-  
-  const originalTxt = btn.innerHTML;
-  btn.innerHTML = '⏳ Generating...';
-  btn.disabled = true;
-  
+
+  const originalTxt = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.innerHTML = imgUrls.length ? '⏳ Scanning Photo...' : '⏳ Generating...';
+    btn.disabled = true;
+  }
+
   try {
-    const prompt = `You are an expert e-commerce copywriter and SEO specialist. Write a highly engaging, SEO-optimized product description (2-3 sentences max) for a product named "${name}". Use relevant search keywords naturally (like custom, personalized, buy online, etc.). Also generate a polite, engaging predefined WhatsApp order message for this product. Also generate a catchy, short emoji-filled badge for this product (like "💎 Premium Pick" or "🔥 Hot Trend"). Also generate SEO Meta Title (max 60 chars), SEO Meta Description (max 160 chars), and SEO Keywords (comma separated).
-Return ONLY a valid JSON object in this exact format:
-{"description": "...", "wa_message": "...", "badge": "...", "seo_title": "...", "seo_desc": "...", "seo_kw": "..."}.`;
-    
-    // Stable models in order of speed and current availability
-    const modelsToTry = [
-      'gemini-3.5-flash-lite',
-      'gemini-flash-lite-latest',
-      'gemini-3.5-flash',
-      'gemini-3.6-flash',
-      'gemini-3.1-flash-lite',
-      'gemini-3.8-flash'
-    ];
+    const contextHints = [
+      name ? `Typed Name Hint: "${name}"` : 'Product Name is NOT provided — identify the exact product directly from the photo(s)!',
+      catLabel ? `Category: "${catLabel}"` : '',
+      priceVal ? `Price: ₹${priceVal}` : ''
+    ].filter(Boolean).join('\n');
 
-    let data = null;
-    let lastError = null;
+    const prompt = `You are an expert e-commerce copywriter & Google India SEO specialist for CraftedCore (a personalized & customized gifts store at craftedcore.in).
+${imgUrls.length ? 'Carefully SCAN and inspect the uploaded product photo(s): identify the exact product type, material, colors, finish, visible print/engraving/design details, and gifting use-cases.' : ''}
+${contextHints}
 
-    for (const model of modelsToTry) {
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=` + encodeURIComponent(key), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseMimeType: 'application/json'
-            }
-          })
-        });
+Generate high-converting, photo-accurate product details and Google SEO metadata. Return ONLY a valid JSON object with these exact keys:
+{
+  "name": "Short clean product title (3-7 words, e.g. Personalized Matte Black Photo Mug)",
+  "colors": "Comma-separated visible color names (e.g. Black, Gold — or blank string if none/multi)",
+  "badge": "Catchy 2-3 word badge with 1 emoji (e.g. ✨ Custom Pick or 🔥 Top Seller)",
+  "description": "Engaging 2-3 sentence SEO product description describing its look, material, and personalization benefits for India buyers.",
+  "wa_message": "Friendly polite WhatsApp order message asking to order/customize this product.",
+  "seo_focus_kw": "2-5 word primary Google India search phrase in lowercase (e.g. custom black photo mug)",
+  "seo_title": "50-60 character SEO Meta Title containing the focus keyword words and ending with | CraftedCore",
+  "seo_desc": "130-156 character SEO Meta Description containing the focus keyword, custom/personalized benefits, and fast India delivery CTA.",
+  "seo_kw": "6-8 comma-separated long-tail Google search keywords in lowercase"
+}`;
 
-        if (res.ok) {
-          data = await res.json();
-          if (data && data.candidates && data.candidates.length > 0) {
-            break;
-          }
-        } else {
-          const errBody = await res.json().catch(() => null);
-          lastError = errBody?.error?.message || `HTTP ${res.status}`;
-          console.warn(`Model ${model} returned error:`, lastError);
-        }
-      } catch(err) {
-        lastError = err.message;
-        console.warn(`Fetch error for model ${model}:`, err);
-      }
+    const result = await callGeminiJSON({ prompt, imageSources: imgUrls, apiKey: key });
+
+    const nameEl = document.getElementById('pName');
+    if (result.name && nameEl && !nameEl.value.trim()) nameEl.value = result.name.trim();
+    const colorsEl = document.getElementById('pColors');
+    if (result.colors && colorsEl && !colorsEl.value.trim()) {
+      colorsEl.value = result.colors.trim();
+      renderPGallery();
     }
+    if (result.description && document.getElementById('pDesc')) document.getElementById('pDesc').value = result.description.trim();
+    if (result.wa_message && document.getElementById('pWA')) document.getElementById('pWA').value = result.wa_message.trim();
+    if (result.badge && document.getElementById('pBadge')) document.getElementById('pBadge').value = result.badge.trim();
+    if (result.seo_focus_kw && document.getElementById('pSeoFocusKw')) document.getElementById('pSeoFocusKw').value = result.seo_focus_kw.trim();
+    if (result.seo_title && document.getElementById('pSeoTitle')) document.getElementById('pSeoTitle').value = result.seo_title.trim();
+    if (result.seo_desc && document.getElementById('pSeoDesc')) document.getElementById('pSeoDesc').value = result.seo_desc.trim();
+    if (result.seo_kw && document.getElementById('pSeoKw')) document.getElementById('pSeoKw').value = result.seo_kw.trim();
 
-    if (!data || !data.candidates || !data.candidates[0]) {
-      throw new Error(lastError || 'No response from AI models');
-    }
-
-    const candidate = data.candidates[0];
-    const part = candidate.content?.parts?.find(p => p.text && !p.thought) || candidate.content?.parts?.[0];
-    const rawText = part ? part.text : '';
-
-    let cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
-    const startIdx = cleaned.indexOf('{');
-    const endIdx = cleaned.lastIndexOf('}');
-    if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
-      cleaned = cleaned.substring(startIdx, endIdx + 1);
-    }
-    const result = JSON.parse(cleaned);
-    
-    if (result.description && document.getElementById('pDesc')) document.getElementById('pDesc').value = result.description;
-    if (result.wa_message && document.getElementById('pWA')) document.getElementById('pWA').value = result.wa_message;
-    if (result.badge && document.getElementById('pBadge')) document.getElementById('pBadge').value = result.badge;
-    if (result.seo_title && document.getElementById('pSeoTitle')) document.getElementById('pSeoTitle').value = result.seo_title;
-    if (result.seo_desc && document.getElementById('pSeoDesc')) document.getElementById('pSeoDesc').value = result.seo_desc;
-    if (result.seo_kw && document.getElementById('pSeoKw')) document.getElementById('pSeoKw').value = result.seo_kw;
-    toast('✨ AI Generation Complete!', 'success');
+    toast(imgUrls.length ? '📸✨ Photo scanned! Title, Desc & SEO filled!' : '✨ AI Generation Complete!', 'success');
   } catch (e) {
     console.error('AI Generation Error:', e);
-    toast('❌ AI Generation failed: ' + (e.message || 'Check API Key'), 'error');
+    toast('❌ AI Scan failed: ' + (e.message || 'Check API Key'), 'error');
   } finally {
-    btn.innerHTML = originalTxt;
-    btn.disabled = false;
+    if (btn) {
+      btn.innerHTML = originalTxt;
+      btn.disabled = false;
+    }
   }
 }
 
@@ -4585,9 +4801,120 @@ function getPerfectSeoPayload(target, rawName, price, desc) {
   };
 }
 
+window._seoUploadedDataUrl = null;
+window._seoActiveProductImages = [];
+
+function updateSeoPreviewFromUrl(url) {
+  const wrap = document.getElementById('seoScanPreviewWrap');
+  const img = document.getElementById('seoScanPreviewImg');
+  const uIcon = document.getElementById('seoUIcon');
+  const uText = document.getElementById('seoUText');
+  const cleanUrl = (url || '').trim();
+  const show = Boolean(cleanUrl && !cleanUrl.includes('og-hero.jpg'));
+  if (wrap && img) {
+    if (show) {
+      img.src = cleanUrl;
+      wrap.style.display = 'flex';
+      if (uIcon) uIcon.textContent = '🖼️';
+      if (uText) uText.innerHTML = '<b style="color:var(--gold);">✅ Photo loaded for SEO Scan</b> · Drop another to replace';
+    } else if (!(window._seoActiveProductImages && window._seoActiveProductImages.length)) {
+      wrap.style.display = 'none';
+      if (uIcon) uIcon.textContent = '📸';
+      if (uText) uText.textContent = 'Click or drag product photo to scan for SEO';
+    }
+  }
+}
+
+function renderSeoPhotoThumbs(prodImgs, activeUrl) {
+  const box = document.getElementById('seoProdThumbs');
+  if (!box) return;
+  if (!prodImgs || prodImgs.length <= 1) {
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = prodImgs.map((u, idx) => `
+    <img src="${u.replace(/"/g, '&quot;')}" title="Click to select image ${idx + 1}" onclick="selectSeoProdThumb(this.getAttribute('src'))" style="width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:pointer;border:2px solid ${u === activeUrl ? 'var(--gold)' : 'var(--border2)'};opacity:${u === activeUrl ? '1' : '0.75'};" />
+  `).join('');
+}
+
+function selectSeoProdThumb(url) {
+  window._seoUploadedDataUrl = null;
+  const imgInput = document.getElementById('seoImg');
+  if (imgInput) imgInput.value = url;
+  updateSeoPreviewFromUrl(url);
+  renderSeoPhotoThumbs(window._seoActiveProductImages, url);
+  calcSeoScore();
+}
+
+function onDropSeoImg(e) {
+  e.preventDefault();
+  offDrag('seoUA');
+  const f = e.dataTransfer?.files?.[0];
+  if (f) handleSeoPhotoUpload(f);
+}
+
+async function handleSeoPhotoUpload(file) {
+  if (!file) return;
+  const pw = document.getElementById('seoPW');
+  const pb = document.getElementById('seoPB');
+  const uText = document.getElementById('seoUText');
+  const uIcon = document.getElementById('seoUIcon');
+  if (pw) pw.style.display = 'block';
+  if (pb) pb.style.width = '15%';
+  if (uIcon) uIcon.textContent = '⏳';
+  if (uText) uText.textContent = '⏳ Preparing photo for AI scan...';
+
+  try {
+    const compressed = await compressImageForUpload(file, 1024, 0.85);
+    const dataUrl = await blobToDataUrl(compressed);
+    window._seoUploadedDataUrl = dataUrl;
+    updateSeoPreviewFromUrl(dataUrl);
+
+    const fileIn = document.getElementById('seoScanFile');
+    if (fileIn) fileIn.value = '';
+
+    // Upload to Cloudinary so OG Image URL becomes a real shareable URL while running AI Vision scan
+    const uploadTask = uploadImage(compressed, pct => {
+      if (pb) pb.style.width = Math.max(15, pct) + '%';
+    }).then(url => {
+      window._aiImageCache[url] = dataUrl;
+      const seoImgEl = document.getElementById('seoImg');
+      if (seoImgEl) seoImgEl.value = url;
+      renderSeoPhotoThumbs(window._seoActiveProductImages, url);
+      if (pw) pw.style.display = 'none';
+      if (pb) pb.style.width = '0%';
+    }).catch(err => {
+      console.warn('SEO Cloudinary upload failed (local scan still works):', err);
+      if (pw) pw.style.display = 'none';
+      if (pb) pb.style.width = '0%';
+    });
+
+    await autoSeoWithGemini(true);
+    await uploadTask;
+  } catch(e) {
+    console.error('SEO photo error:', e);
+    if (pw) pw.style.display = 'none';
+    toast('❌ Photo error: ' + (e.message || 'Try again'), 'error');
+  }
+}
+
+function getSeoScanImages(prodImgs = []) {
+  const imgs = [];
+  if (window._seoUploadedDataUrl) imgs.push(window._seoUploadedDataUrl);
+  const seoImgVal = (document.getElementById('seoImg')?.value || '').trim();
+  if (seoImgVal && !seoImgVal.includes('og-hero.jpg') && !imgs.includes(seoImgVal)) {
+    imgs.push(seoImgVal);
+  }
+  (prodImgs || window._seoActiveProductImages || []).forEach(u => {
+    if (u && !imgs.includes(u)) imgs.push(u);
+  });
+  return imgs.slice(0, 3);
+}
+
 async function initSeoDropdown() {
   const sel = document.getElementById('seoTarget');
   if (!sel) return;
+  const prevVal = sel.value;
 
   // Clear previous product options
   const oldOpt = sel.querySelector('optgroup[label^="Store Products"]');
@@ -4610,8 +4937,9 @@ async function initSeoDropdown() {
     console.error('Error loading products for SEO dropdown:', e);
   }
 
-  // Default to page_home so form and 100% score are visible immediately
-  if (!sel.value) {
+  if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {
+    sel.value = prevVal;
+  } else if (!sel.value) {
     sel.value = 'page_home';
   }
   loadSeoData();
@@ -4626,18 +4954,29 @@ async function loadSeoData() {
   }
   
   if (form) form.style.display = 'block';
-  
-  // Get perfect defaults
-  let pName = 'Home Page', pPrice = 499, pDesc = '';
+  window._seoUploadedDataUrl = null;
+  window._seoActiveProductImages = [];
+  const kwBox = document.getElementById('kwSuggestionsBox');
+  if (kwBox) kwBox.innerHTML = '';
+
+  // Get perfect defaults & product image(s)
+  let pName = 'Home Page', pPrice = 499, pDesc = '', pImgs = [];
   if (target.startsWith('prod_')) {
     const pId = target.replace('prod_', '');
     try {
       const prods = await Products.getAll();
       const p = prods.find(x => String(x.id) === String(pId));
-      if (p) { pName = p.name; pPrice = p.price || 499; pDesc = p.description || ''; }
+      if (p) {
+        pName = p.name;
+        pPrice = p.price || 499;
+        pDesc = p.description || '';
+        pImgs = (p.image_url || '').split(',').map(s => s.trim()).filter(Boolean);
+      }
     } catch(e) {}
   }
+  window._seoActiveProductImages = pImgs;
   const perfect = getPerfectSeoPayload(target, pName, pPrice, pDesc);
+  if (pImgs.length > 0) perfect.img = pImgs[0];
 
   try {
     const settings = await SiteSettings.getAll();
@@ -4648,7 +4987,8 @@ async function loadSeoData() {
       document.getElementById('seoDesc').value = seoDb[target].desc || perfect.desc;
       document.getElementById('seoFocusKw').value = seoDb[target].focus_kw || seoDb[target].focusKw || perfect.focus_kw;
       document.getElementById('seoKw').value = seoDb[target].kw || perfect.kw;
-      document.getElementById('seoImg').value = seoDb[target].img || perfect.img;
+      const savedImg = seoDb[target].img;
+      document.getElementById('seoImg').value = (savedImg && !savedImg.includes('og-hero.jpg')) ? savedImg : perfect.img;
     } else {
       document.getElementById('seoTitle').value = perfect.title;
       document.getElementById('seoDesc').value = perfect.desc;
@@ -4662,8 +5002,12 @@ async function loadSeoData() {
     document.getElementById('seoDesc').value = perfect.desc;
     document.getElementById('seoFocusKw').value = perfect.focus_kw;
     document.getElementById('seoKw').value = perfect.kw;
+    document.getElementById('seoImg').value = perfect.img;
   }
-  
+
+  const activeImg = document.getElementById('seoImg').value;
+  updateSeoPreviewFromUrl(activeImg);
+  renderSeoPhotoThumbs(pImgs, activeImg);
   calcSeoScore();
 }
 
@@ -4895,40 +5239,60 @@ async function saveSeoData() {
   btn.innerText = '💾 Save SEO Settings'; btn.disabled = false;
 }
 
-// AI KEYWORD SUGGESTIONS
+// AI KEYWORD SUGGESTIONS (Photo Vision when product photo exists, fallback otherwise)
 async function generateAiKeywords() {
   const target = document.getElementById('seoTarget').value;
   if (!target) return toast('Select a target page or product first', 'error');
 
   const btn = document.getElementById('btnGenKeywords');
-  btn.innerText = '💡 Thinking...'; btn.disabled = true;
+  btn.innerText = '💡 Scanning...'; btn.disabled = true;
 
   try {
     let baseName = 'Custom Gifts';
+    let prodImgs = [];
     if (target.startsWith('prod_')) {
       const pId = target.replace('prod_', '');
       const prods = await Products.getAll();
       const p = prods.find(x => String(x.id) === String(pId));
-      if (p) baseName = p.name;
+      if (p) {
+        baseName = p.name;
+        prodImgs = (p.image_url || '').split(',').map(s => s.trim()).filter(Boolean);
+      }
     }
 
-    const suggestions = [
-      `${baseName.toLowerCase()} online india`,
-      `best ${baseName.toLowerCase()} with photo`,
-      `customized ${baseName.toLowerCase()} printing`,
-      `personalized ${baseName.toLowerCase()} gift for birthday`,
-      `buy ${baseName.toLowerCase()} cash on delivery`,
-      `custom gifts fast delivery`
-    ];
+    const scanImages = getSeoScanImages(prodImgs);
+    const key = scanImages.length ? await getGeminiKey(true) : '';
+    let suggestions = [];
+
+    if (scanImages.length && key) {
+      const prompt = `Scan the attached product photo(s) carefully and generate 6 high-intent Indian Google search long-tail keywords for CraftedCore (personalized gifts store). Describe the exact item, material, color, style & gifting occasion visible in the photo. Return ONLY JSON: {"keywords": ["kw 1", "kw 2", "kw 3", "kw 4", "kw 5", "kw 6"]}`;
+      const res = await callGeminiJSON({ prompt, imageSources: scanImages, apiKey: key });
+      if (Array.isArray(res?.keywords)) {
+        suggestions = res.keywords.map(k => String(k).trim().toLowerCase()).filter(Boolean);
+      }
+    }
+
+    if (!suggestions.length) {
+      suggestions = [
+        `${baseName.toLowerCase()} online india`,
+        `best ${baseName.toLowerCase()} with photo`,
+        `customized ${baseName.toLowerCase()} printing`,
+        `personalized ${baseName.toLowerCase()} gift for birthday`,
+        `buy ${baseName.toLowerCase()} cash on delivery`,
+        `custom gifts fast delivery`
+      ];
+    }
 
     const box = document.getElementById('kwSuggestionsBox');
     if (box) {
-      box.innerHTML = suggestions.map(kw => `
-        <span class="kw-tag" onclick="addKeywordChip('${kw}')">+ ${kw}</span>
-      `).join('');
+      box.innerHTML = suggestions.map(kw => {
+        const safeAttr = kw.replace(/"/g, '&quot;');
+        const safeTxt = kw.replace(/</g, '&lt;');
+        return `<span class="kw-tag" data-kw="${safeAttr}" onclick="addKeywordChip(this.getAttribute('data-kw'))">+ ${safeTxt}</span>`;
+      }).join('');
     }
 
-    toast('💡 Click any keyword pill below to add it!', 'info');
+    toast(scanImages.length && key ? '📸 Photo scanned — click any keyword pill below!' : '💡 Click any keyword pill below to add it!', 'info');
   } catch(e) {
     toast('Keyword suggestion error: ' + e.message, 'error');
   } finally {
@@ -4948,18 +5312,21 @@ function addKeywordChip(kw) {
   toast(`Added: "${kw}"`, 'success');
 }
 
-// 1-CLICK AI AUTO-OPTIMIZE SINGLE PAGE (GUARANTEED 100% SCORE)
-async function autoSeoWithGemini() {
+// 1-CLICK AI PHOTO SCAN & SEO OPTIMIZER (Scans Product Photo via Gemini Vision!)
+async function autoSeoWithGemini(forceScanPhoto = false) {
   const target = document.getElementById('seoTarget').value;
   if (!target) return toast('Please select a target first', 'error');
-  
-  const btn = document.getElementById('btnAutoSeo');
-  btn.innerText = '⏳ AI Generating 100% SEO...'; btn.disabled = true;
-  
+
+  const btnAuto = document.getElementById('btnAutoSeo');
+  const btnScan = document.getElementById('btnScanSeoPhoto');
+  if (btnAuto) { btnAuto.innerText = '⏳ Scanning Photo...'; btnAuto.disabled = true; }
+  if (btnScan) { btnScan.innerText = '⏳ Scanning Photo...'; btnScan.disabled = true; }
+
   try {
-    let contextName = 'CraftedCore Custom Gifts';
-    let contextDesc = 'Personalized and customized items';
+    let contextName = '';
+    let contextDesc = '';
     let price = 499;
+    let prodImgs = [];
 
     if (target.startsWith('prod_')) {
       const pId = target.replace('prod_', '');
@@ -4967,14 +5334,67 @@ async function autoSeoWithGemini() {
       const p = prods.find(x => String(x.id) === String(pId));
       if (p) {
         contextName = p.name;
-        contextDesc = p.description || p.name;
+        contextDesc = p.description || '';
         price = p.price || 499;
+        prodImgs = (p.image_url || '').split(',').map(s => s.trim()).filter(Boolean);
       }
     }
 
-    // Always use our 100% Guaranteed Formula
-    const perfect = getPerfectSeoPayload(target, contextName, price, contextDesc);
+    const scanImages = getSeoScanImages(prodImgs);
 
+    if (forceScanPhoto && !scanImages.length) {
+      toast('📸 Please upload or add a product photo first to scan!', 'warning');
+      return;
+    }
+
+    if (scanImages.length > 0) {
+      const key = await getGeminiKey(false);
+      if (!key) return;
+
+      const prompt = `You are a Google India e-commerce SEO expert for CraftedCore (craftedcore.in), a custom & personalized gift store.
+Carefully SCAN and visually inspect the attached product photo(s). Identify the actual product, material, color, finish, print/engraving/design details, and gifting use-cases from what you SEE in the photo — do NOT rely on or copy a title if missing or generic.
+${price ? `Product price: ₹${price}` : ''}
+${contextName ? `Optional catalog reference (verify visually from photo): ${contextName}` : ''}
+
+Return ONLY a valid JSON object with exact keys tailored to hit 95-100% Google India SEO score:
+{
+  "focus_kw": "2-5 word primary Indian search phrase describing what is in the photo (lowercase, e.g. custom matte black mug)",
+  "title": "50-60 character SEO Meta Title containing the exact focus_kw words, buy online/custom intent, and ending with | CraftedCore",
+  "desc": "132-156 character Google Meta Description containing the exact focus_kw phrase, visual details seen in the photo, personalized quality, India delivery & price ₹${price}",
+  "kw": "7 comma-separated long-tail keywords matching the photo for Indian shoppers (lowercase)"
+}`;
+
+      const res = await callGeminiJSON({ prompt, imageSources: scanImages, apiKey: key });
+      const focusKw = (res.focus_kw || 'custom photo gift').trim().toLowerCase();
+      let seoTitle = (res.title || '').trim();
+      let seoDesc = (res.desc || '').trim();
+      const seoKw = (res.kw || focusKw).trim();
+
+      if (seoTitle.length > 62) {
+        seoTitle = seoTitle.replace(/\s*\|\s*CraftedCore$/i, '').trim();
+        const maxPrefix = 60 - ' | CraftedCore'.length;
+        if (seoTitle.length > maxPrefix) seoTitle = seoTitle.substring(0, maxPrefix).trim();
+        seoTitle = `${seoTitle} | CraftedCore`;
+      }
+      if (seoDesc.length > 164) {
+        seoDesc = seoDesc.substring(0, 155).replace(/\s+\S*$/, '').trim() + '!';
+      }
+
+      document.getElementById('seoFocusKw').value = focusKw;
+      document.getElementById('seoTitle').value = seoTitle;
+      document.getElementById('seoDesc').value = seoDesc;
+      document.getElementById('seoKw').value = seoKw;
+      if (prodImgs.length && (!document.getElementById('seoImg').value || document.getElementById('seoImg').value.includes('og-hero.jpg'))) {
+        document.getElementById('seoImg').value = prodImgs[0];
+      }
+
+      calcSeoScore();
+      toast('📸✨ Product photo scanned & SEO generated!', 'success');
+      return;
+    }
+
+    // Static pages without a product photo
+    const perfect = getPerfectSeoPayload(target, contextName || 'CraftedCore Custom Gifts', price, contextDesc);
     document.getElementById('seoTitle').value = perfect.title;
     document.getElementById('seoDesc').value = perfect.desc;
     document.getElementById('seoFocusKw').value = perfect.focus_kw;
@@ -4982,12 +5402,13 @@ async function autoSeoWithGemini() {
     document.getElementById('seoImg').value = perfect.img;
 
     calcSeoScore();
-    toast('✅ 100% Perfect SEO Generated with AI!', 'success');
+    toast('✅ 100% Perfect SEO Generated!', 'success');
   } catch(e) {
     console.error(e);
-    toast('Error: ' + e.message, 'error');
+    toast('❌ SEO Scan Error: ' + e.message, 'error');
   } finally {
-    btn.innerText = '✨ Auto-Generate with AI'; btn.disabled = false;
+    if (btnAuto) { btnAuto.innerText = '✨ Auto-Generate with AI'; btnAuto.disabled = false; }
+    if (btnScan) { btnScan.innerText = '📸✨ Scan Photo for SEO'; btnScan.disabled = false; }
   }
 }
 
@@ -5023,7 +5444,8 @@ async function autoOptimizeEntireStore() {
         key: 'prod_' + p.id,
         name: p.name,
         price: p.price || 499,
-        desc: p.description || ''
+        desc: p.description || '',
+        img: p.image_url ? p.image_url.split(',')[0].trim() : ''
       });
     });
 
@@ -5041,7 +5463,7 @@ async function autoOptimizeEntireStore() {
         desc: perfect.desc,
         focus_kw: perfect.focus_kw,
         kw: perfect.kw,
-        img: perfect.img,
+        img: item.img || perfect.img,
         updated_at: new Date().toISOString()
       };
 
