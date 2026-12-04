@@ -1016,8 +1016,11 @@
             <p class="pg-sub">Manage keywords, view live Google search previews, generate schema & auto-rank #1 on Google</p>
           </div>
           <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
+            <button class="btn" style="background:linear-gradient(135deg, var(--gold-d), var(--gold)); color:#fff; font-weight:700;" onclick="autoPhotoScanAllProducts()" id="btnScanAllProdSeo">
+              📸🤖 Scan ALL Product Photos (AI SEO)
+            </button>
             <button class="btn" style="background:linear-gradient(135deg, #1a73e8, #4285f4); color:#fff; font-weight:700;" onclick="autoOptimizeEntireStore()" id="btnAutoAllSeo">
-              🤖 Auto-Optimize ENTIRE Store (All Products & Pages)
+              🤖 Quick Auto-Optimize Store
             </button>
             <button class="btn" style="background:var(--bg3); border:1px solid var(--border); color:var(--text);" onclick="openSitemapModal()">
               🗺️ Sitemap & Robots
@@ -2028,6 +2031,11 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
         <div class="prog-bar" id="autoSeoProgBar" style="width:0%;"></div>
       </div>
       <div style="font-size:0.8rem; color:var(--gold); font-weight:700;" id="autoSeoProgText">0 / 0 Completed</div>
+      <div style="margin-top:1rem;">
+        <button type="button" class="btn btn-ghost" id="btnStopAutoSeo" style="display:none; font-size:0.82rem; border-color:var(--red); color:var(--red);" onclick="window._stopBulkSeoScan = true; this.disabled = true; this.innerText = '⏳ Stopping & Saving...';">
+          ⏹️ Stop &amp; Save Progress
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -2037,7 +2045,7 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
 <!-- Image Cropper -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 
-<script src="js/db.js?v=92"></script>
+<script src="js/db.js?v=93"></script>
 <script>
 // ─── AUTH ────────────────────────────────────────────────────
 function getAdmPass() { 
@@ -3956,7 +3964,7 @@ async function callGeminiJSON({ prompt, imageSources = [], apiKey }) {
   }
 
   const parts = [...imageParts, { text: prompt }];
-  const modelsToTry = [
+  const baseModels = [
     'gemini-3.5-flash',
     'gemini-3.5-flash-lite',
     'gemini-flash-latest',
@@ -3966,6 +3974,9 @@ async function callGeminiJSON({ prompt, imageSources = [], apiKey }) {
     'gemini-3.8-flash',
     'gemini-3.1-flash-lite'
   ];
+  const modelsToTry = window._workingGeminiModel
+    ? [window._workingGeminiModel, ...baseModels.filter(m => m !== window._workingGeminiModel)]
+    : baseModels;
 
   // Discover dynamic fallback model if all static names fail
   let triedDynamic = false;
@@ -3980,7 +3991,10 @@ async function callGeminiJSON({ prompt, imageSources = [], apiKey }) {
     });
     if (res.ok) {
       const d = await res.json();
-      if (d && d.candidates && d.candidates.length > 0) return d;
+      if (d && d.candidates && d.candidates.length > 0) {
+        window._workingGeminiModel = model;
+        return d;
+      }
     }
     const errBody = await res.json().catch(() => null);
     const msg = errBody?.error?.message || `HTTP ${res.status}`;
@@ -5312,6 +5326,40 @@ function addKeywordChip(kw) {
   toast(`Added: "${kw}"`, 'success');
 }
 
+// Shared helper: scans product image(s) with Gemini Vision and returns bounded SEO metadata
+async function scanProductImagesForSeo({ imageSources, price, contextName, apiKey }) {
+  const prompt = `You are a Google India e-commerce SEO expert for CraftedCore (craftedcore.in), a custom & personalized gift store.
+Carefully SCAN and visually inspect the attached product photo(s). Identify the actual product, material, color, finish, print/engraving/design details, and gifting use-cases from what you SEE in the photo — do NOT rely on or copy a title if missing or generic.
+${price ? `Product price: ₹${price}` : ''}
+${contextName ? `Optional catalog reference (verify visually from photo): ${contextName}` : ''}
+
+Return ONLY a valid JSON object with exact keys tailored to hit 95-100% Google India SEO score:
+{
+  "focus_kw": "2-5 word primary Indian search phrase describing what is in the photo (lowercase, e.g. custom matte black mug)",
+  "title": "50-60 character SEO Meta Title containing the exact focus_kw words, buy online/custom intent, and ending with | CraftedCore",
+  "desc": "132-156 character Google Meta Description containing the exact focus_kw phrase, visual details seen in the photo, personalized quality, India delivery & price ₹${price || 499}",
+  "kw": "7 comma-separated long-tail keywords matching the photo for Indian shoppers (lowercase)"
+}`;
+
+  const res = await callGeminiJSON({ prompt, imageSources, apiKey });
+  const focusKw = (res.focus_kw || 'custom photo gift').trim().toLowerCase();
+  let seoTitle = (res.title || '').trim();
+  let seoDesc = (res.desc || '').trim();
+  const seoKw = (res.kw || focusKw).trim();
+
+  if (seoTitle.length > 62) {
+    seoTitle = seoTitle.replace(/\s*\|\s*CraftedCore$/i, '').trim();
+    const maxPrefix = 60 - ' | CraftedCore'.length;
+    if (seoTitle.length > maxPrefix) seoTitle = seoTitle.substring(0, maxPrefix).trim();
+    seoTitle = `${seoTitle} | CraftedCore`;
+  }
+  if (seoDesc.length > 164) {
+    seoDesc = seoDesc.substring(0, 155).replace(/\s+\S*$/, '').trim() + '!';
+  }
+
+  return { focus_kw: focusKw, title: seoTitle, desc: seoDesc, kw: seoKw };
+}
+
 // 1-CLICK AI PHOTO SCAN & SEO OPTIMIZER (Scans Product Photo via Gemini Vision!)
 async function autoSeoWithGemini(forceScanPhoto = false) {
   const target = document.getElementById('seoTarget').value;
@@ -5351,39 +5399,12 @@ async function autoSeoWithGemini(forceScanPhoto = false) {
       const key = await getGeminiKey(false);
       if (!key) return;
 
-      const prompt = `You are a Google India e-commerce SEO expert for CraftedCore (craftedcore.in), a custom & personalized gift store.
-Carefully SCAN and visually inspect the attached product photo(s). Identify the actual product, material, color, finish, print/engraving/design details, and gifting use-cases from what you SEE in the photo — do NOT rely on or copy a title if missing or generic.
-${price ? `Product price: ₹${price}` : ''}
-${contextName ? `Optional catalog reference (verify visually from photo): ${contextName}` : ''}
+      const scanned = await scanProductImagesForSeo({ imageSources: scanImages, price, contextName, apiKey: key });
 
-Return ONLY a valid JSON object with exact keys tailored to hit 95-100% Google India SEO score:
-{
-  "focus_kw": "2-5 word primary Indian search phrase describing what is in the photo (lowercase, e.g. custom matte black mug)",
-  "title": "50-60 character SEO Meta Title containing the exact focus_kw words, buy online/custom intent, and ending with | CraftedCore",
-  "desc": "132-156 character Google Meta Description containing the exact focus_kw phrase, visual details seen in the photo, personalized quality, India delivery & price ₹${price}",
-  "kw": "7 comma-separated long-tail keywords matching the photo for Indian shoppers (lowercase)"
-}`;
-
-      const res = await callGeminiJSON({ prompt, imageSources: scanImages, apiKey: key });
-      const focusKw = (res.focus_kw || 'custom photo gift').trim().toLowerCase();
-      let seoTitle = (res.title || '').trim();
-      let seoDesc = (res.desc || '').trim();
-      const seoKw = (res.kw || focusKw).trim();
-
-      if (seoTitle.length > 62) {
-        seoTitle = seoTitle.replace(/\s*\|\s*CraftedCore$/i, '').trim();
-        const maxPrefix = 60 - ' | CraftedCore'.length;
-        if (seoTitle.length > maxPrefix) seoTitle = seoTitle.substring(0, maxPrefix).trim();
-        seoTitle = `${seoTitle} | CraftedCore`;
-      }
-      if (seoDesc.length > 164) {
-        seoDesc = seoDesc.substring(0, 155).replace(/\s+\S*$/, '').trim() + '!';
-      }
-
-      document.getElementById('seoFocusKw').value = focusKw;
-      document.getElementById('seoTitle').value = seoTitle;
-      document.getElementById('seoDesc').value = seoDesc;
-      document.getElementById('seoKw').value = seoKw;
+      document.getElementById('seoFocusKw').value = scanned.focus_kw;
+      document.getElementById('seoTitle').value = scanned.title;
+      document.getElementById('seoDesc').value = scanned.desc;
+      document.getElementById('seoKw').value = scanned.kw;
       if (prodImgs.length && (!document.getElementById('seoImg').value || document.getElementById('seoImg').value.includes('og-hero.jpg'))) {
         document.getElementById('seoImg').value = prodImgs[0];
       }
@@ -5409,6 +5430,151 @@ Return ONLY a valid JSON object with exact keys tailored to hit 95-100% Google I
   } finally {
     if (btnAuto) { btnAuto.innerText = '✨ Auto-Generate with AI'; btnAuto.disabled = false; }
     if (btnScan) { btnScan.innerText = '📸✨ Scan Photo for SEO'; btnScan.disabled = false; }
+  }
+}
+
+// 📸🤖 BULK AI PHOTO-SCAN SEO FOR ALL PRODUCTS IN ONE GO
+async function autoPhotoScanAllProducts() {
+  const key = await getGeminiKey(false);
+  if (!key) return;
+
+  const prods = await Products.getAll();
+  if (!prods || !prods.length) {
+    toast('No products found to scan.', 'warning');
+    return;
+  }
+
+  if (!confirm(`📸 AI Photo-Scan SEO for ALL ${prods.length} Products?\n\nAI har ek product ki photo ko visually scan karke naya SEO Title, Meta Description, Focus Keyword aur Keywords save karega.\n\nHar 5 products par progress auto-save hoga aur aap beech mein Stop bhi kar sakte hain. Continue?`)) {
+    return;
+  }
+
+  const modal = document.getElementById('autoSeoModal');
+  const bar = document.getElementById('autoSeoProgBar');
+  const txt = document.getElementById('autoSeoProgText');
+  const titleEl = document.getElementById('autoSeoStatusTitle');
+  const descEl = document.getElementById('autoSeoStatusDesc');
+  const stopBtn = document.getElementById('btnStopAutoSeo');
+
+  window._stopBulkSeoScan = false;
+  if (stopBtn) {
+    stopBtn.style.display = 'inline-flex';
+    stopBtn.disabled = false;
+    stopBtn.innerText = '⏹️ Stop & Save Progress';
+  }
+
+  modal.classList.add('open');
+  bar.style.width = '2%';
+  txt.innerText = `Starting photo scan for 0 / ${prods.length} products...`;
+
+  let aiScanned = 0;
+  let fallbackCount = 0;
+  let completed = 0;
+
+  try {
+    const settings = await SiteSettings.getAll();
+    const seoDb = settings.seo_data ? JSON.parse(settings.seo_data) : {};
+
+    // Ensure static core pages also have SEO entries if absent
+    [
+      { key: 'page_home', name: 'Home Page' },
+      { key: 'page_products', name: 'All Products Page' },
+      { key: 'page_customize', name: 'Customizer Studio' },
+      { key: 'page_about', name: 'About Us' },
+      { key: 'page_faq', name: 'FAQ Page' }
+    ].forEach(pg => {
+      if (!seoDb[pg.key]) {
+        const p = getPerfectSeoPayload(pg.key, pg.name, 499, '');
+        seoDb[pg.key] = { ...p, updated_at: new Date().toISOString() };
+      }
+    });
+
+    for (let i = 0; i < prods.length; i++) {
+      if (window._stopBulkSeoScan) break;
+      const p = prods[i];
+      const itemKey = 'prod_' + p.id;
+      const imgs = (p.image_url || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 2);
+
+      titleEl.innerText = `📸 Scanning (${i + 1}/${prods.length}): ${p.name}`;
+      descEl.innerText = imgs.length ? 'AI Vision is reading product photo(s)...' : 'No photo found — using quick SEO formula...';
+
+      let seoEntry = null;
+      if (imgs.length > 0) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const scanned = await scanProductImagesForSeo({
+              imageSources: imgs,
+              price: p.price || 499,
+              contextName: p.name,
+              apiKey: key
+            });
+            seoEntry = {
+              title: scanned.title,
+              desc: scanned.desc,
+              focus_kw: scanned.focus_kw,
+              kw: scanned.kw,
+              img: imgs[0],
+              updated_at: new Date().toISOString()
+            };
+            aiScanned++;
+            break;
+          } catch (scanErr) {
+            const msg = String(scanErr.message || '');
+            if (attempt === 0 && /429|quota|rate|exhausted|resource/i.test(msg)) {
+              descEl.innerText = `⏳ Rate limit pause (5s) before retrying ${p.name}...`;
+              await new Promise(r => setTimeout(r, 5000));
+            } else {
+              console.warn('Bulk photo scan fallback for', p.id, p.name, msg);
+              break;
+            }
+          }
+        }
+      }
+
+      if (!seoEntry) {
+        const perfect = getPerfectSeoPayload(itemKey, p.name, p.price || 499, p.description || '');
+        seoEntry = {
+          title: perfect.title,
+          desc: perfect.desc,
+          focus_kw: perfect.focus_kw,
+          kw: perfect.kw,
+          img: imgs[0] || perfect.img,
+          updated_at: new Date().toISOString()
+        };
+        fallbackCount++;
+      }
+
+      seoDb[itemKey] = seoEntry;
+      completed++;
+      const pct = Math.round((completed / prods.length) * 100);
+      bar.style.width = pct + '%';
+      txt.innerText = `${completed} / ${prods.length} done (📸 ${aiScanned} AI Photo-Scanned${fallbackCount ? ', ' + fallbackCount + ' fallback' : ''})`;
+
+      // Checkpoint save every 5 products
+      if (completed % 5 === 0) {
+        await SiteSettings.set('seo_data', JSON.stringify(seoDb));
+      }
+
+      if (!window._stopBulkSeoScan && i < prods.length - 1) {
+        await new Promise(r => setTimeout(r, 700));
+      }
+    }
+
+    await SiteSettings.set('seo_data', JSON.stringify(seoDb));
+
+    titleEl.innerText = window._stopBulkSeoScan
+      ? `⏹️ Stopped & Saved (${completed}/${prods.length})`
+      : `🎉 All ${completed} Products Photo-Scanned!`;
+    descEl.innerText = `📸 ${aiScanned} products scanned by AI Vision${fallbackCount ? `, ${fallbackCount} fallback` : ''} and saved!`;
+    toast(`✅ Saved SEO for ${completed} products (📸 ${aiScanned} photo-scanned)!`, 'success');
+
+    if (document.getElementById('seoTarget').value) loadSeoData();
+    setTimeout(() => closeM('autoSeoModal'), 2000);
+  } catch (e) {
+    console.error('Bulk photo scan error:', e);
+    toast('❌ Bulk Scan Error: ' + e.message, 'error');
+    closeM('autoSeoModal');
+  } finally {
+    if (stopBtn) stopBtn.style.display = 'none';
   }
 }
 
@@ -5515,10 +5681,11 @@ async function openSitemapModal() {
   textarea.value = 'Generating live XML sitemap...';
 
   try {
-    const prods = await Products.getAll();
+    const [prods, cats] = await Promise.all([Products.getAll(), Categories.getAll()]);
     const today = new Date().toISOString().split('T')[0];
 
     let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
+    xml += `<!-- Live auto-updating sitemap URL: https://craftedcore.in/sitemap.xml -->\n`;
     xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
 
     // Static pages
@@ -5532,6 +5699,13 @@ async function openSitemapModal() {
 
     staticPages.forEach(p => {
       xml += `  <url>\n    <loc>${p.loc}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${p.freq}</changefreq>\n    <priority>${p.priority}</priority>\n  </url>\n`;
+    });
+
+    // Category pages
+    (cats || []).forEach(c => {
+      if (c.slug) {
+        xml += `  <url>\n    <loc>https://craftedcore.in/category.html?slug=${encodeURIComponent(c.slug)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.85</priority>\n  </url>\n`;
+      }
     });
 
     // Product pages

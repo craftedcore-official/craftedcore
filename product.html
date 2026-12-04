@@ -645,8 +645,8 @@
   </div>
 
     <script src="js/analytics.js?v=2" defer></script>
-<script src="js/db.js?v=92"></script>
-  <script src="js/main_v3.js?v=92"></script>
+<script src="js/db.js?v=93"></script>
+  <script src="js/main_v3.js?v=93"></script>
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
       const urlParams = new URLSearchParams(window.location.search);
@@ -675,19 +675,30 @@
       setTimeout(() => { window.scrollTo(0, 0); }, 50);
       setTimeout(() => { window.scrollTo(0, 0); }, 200);
 
-      document.title = p.name + " | CraftedCore";
+      // Check custom AI-scanned SEO data before setting defaults
+      let customProdSeo = null;
+      try {
+        const s = await SiteSettings.getAll();
+        if (s && s.seo_data) {
+          const seoDb = JSON.parse(s.seo_data);
+          customProdSeo = seoDb['prod_' + p.id] || null;
+        }
+      } catch(e) {}
+
+      const effectiveTitle = (customProdSeo && customProdSeo.title) ? customProdSeo.title : (p.name + " | CraftedCore");
+      const effectiveDesc = (customProdSeo && customProdSeo.desc) ? customProdSeo.desc : (p.description ? p.description.substring(0, 160) : 'View product details on CraftedCore.');
+      document.title = effectiveTitle;
 
       // ===== Dynamic OG Meta Tags Update (for link sharing preview) =====
       var productFirstImg = p.image_url ? p.image_url.split(',')[0].trim() : 'https://craftedcore.in/images/og-hero.jpg';
       var productUrl = 'https://craftedcore.in/product.html?id=' + p.id;
-      var productDesc = p.description ? p.description.substring(0, 160) : 'View product details on CraftedCore.';
       var ogUpdates = {
-        'og:title': p.name + ' | CraftedCore',
-        'og:description': productDesc,
+        'og:title': effectiveTitle,
+        'og:description': effectiveDesc,
         'og:image': productFirstImg,
         'og:url': productUrl,
-        'twitter:title': p.name + ' | CraftedCore',
-        'twitter:description': productDesc,
+        'twitter:title': effectiveTitle,
+        'twitter:description': effectiveDesc,
         'twitter:image': productFirstImg,
         'twitter:url': productUrl
       };
@@ -843,20 +854,24 @@
         const ldScript = document.createElement('script');
         ldScript.type = 'application/ld+json';
         ldScript.innerHTML = JSON.stringify({
-          "@context": "https://schema.org",
+          "@context": "https://schema.org/",
           "@type": "Product",
           "name": p.name || 'Product',
-          "image": p.image_url ? p.image_url.split(',')[0] : 'https://craftedcore.in/images/product_mug.jpg',
-          "description": p.description || 'Custom Product',
+          "image": urls,
+          "description": (customProdSeo && customProdSeo.desc) ? customProdSeo.desc : (p.description || 'Custom Product'),
+          "sku": p.sku || ('CC-' + p.id),
+          "category": p.category_name || 'Custom Gifts',
+          "brand": { "@type": "Brand", "name": "CraftedCore" },
           "offers": {
             "@type": "Offer",
+            "url": productUrl,
             "priceCurrency": "INR",
-            "price": p.price || 0
+            "price": p.price || 0,
+            "availability": "https://schema.org/InStock",
+            "itemCondition": "https://schema.org/NewCondition"
           }
         });
         document.head.appendChild(ldScript);
-
-
       } catch (err) {}
 
 
