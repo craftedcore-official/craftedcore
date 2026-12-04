@@ -1998,10 +1998,17 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
     <div class="modal-body" style="padding:1.5rem;">
       <p style="font-size:0.85rem; color:var(--text2); margin-bottom:1rem;">Submit this sitemap URL in Google Search Console to index all your products & store pages automatically.</p>
       <div class="fg">
-        <label>Sitemap URL</label>
+        <label>Sitemap URL (Google Search Console)</label>
         <div style="display:flex; gap:0.5rem;">
           <input type="text" class="fctl" value="https://craftedcore.in/sitemap.xml" id="sitemapUrlInput" readonly />
           <button class="btn" style="background:var(--gold); color:#000;" onclick="navigator.clipboard.writeText('https://craftedcore.in/sitemap.xml'); toast('Sitemap URL copied!', 'success');">Copy</button>
+        </div>
+      </div>
+      <div class="fg">
+        <label>🛍️ Google Shopping Feed URL (Google Merchant Center Free Listings)</label>
+        <div style="display:flex; gap:0.5rem;">
+          <input type="text" class="fctl" value="https://craftedcore.in/products.xml" id="gmcFeedUrlInput" readonly />
+          <button class="btn" style="background:var(--gold); color:#000;" onclick="navigator.clipboard.writeText('https://craftedcore.in/products.xml'); toast('Google Shopping Feed URL copied!', 'success');">Copy</button>
         </div>
       </div>
       <div class="fg">
@@ -2045,7 +2052,7 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
 <!-- Image Cropper -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 
-<script src="js/db.js?v=95"></script>
+<script src="js/db.js?v=96"></script>
 <script>
 // ─── AUTH ────────────────────────────────────────────────────
 function getAdmPass() { 
