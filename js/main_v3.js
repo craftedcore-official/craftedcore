@@ -45,6 +45,20 @@
   });
 })();
 
+// ===== Meta Pixel Helper =====
+window.ccTrackPixel = function(eventName, params, opts) {
+  try {
+    if (typeof window.fbq !== 'function') return;
+    if (opts && opts.eventID) {
+      window.fbq('track', eventName, params || {}, { eventID: opts.eventID });
+    } else if (params && Object.keys(params).length > 0) {
+      window.fbq('track', eventName, params);
+    } else {
+      window.fbq('track', eventName);
+    }
+  } catch (e) {}
+};
+
 // ===== Navbar Scroll Effect =====
 const navbar = document.getElementById('navbar');
 if (navbar) {
@@ -682,6 +696,7 @@ let currentDraftOrderId = null;
 let currentDraftWaMsg = '';
 let currentDraftDelivery = null;
 let currentDraftCouponInfo = null;
+let currentDraftPixelData = null;
 
 // ===== Shopping Cart Logic =====
 let shoppingCart = JSON.parse(localStorage.getItem('cc_cart')) || [];
@@ -698,6 +713,15 @@ async function openQuickView(id) {
   const prods = await Products.getAll();
   const p = prods.find(x => x.id === id);
   if (!p) return;
+
+  window.ccTrackPixel('ViewContent', {
+    content_ids: [String(p.id)],
+    content_name: p.name || '',
+    content_category: p.category_name || p.category_slug || '',
+    content_type: 'product',
+    value: parseFloat(p.price) || 0,
+    currency: 'INR'
+  });
   
   currentQVProduct = p;
   document.getElementById('qvTitle').textContent = p.category_name || 'Options';
@@ -841,6 +865,14 @@ function confirmAddToCart() {
     });
   }
   saveCart();
+  window.ccTrackPixel('AddToCart', {
+    content_ids: [String(p.id)],
+    content_name: p.name || '',
+    content_category: p.category_name || p.category_slug || '',
+    content_type: 'product',
+    value: finalPrice,
+    currency: 'INR'
+  });
   closeQV();
   toggleCartDrawer(true);
   showToast('🛒 Added to Cart!');
@@ -1629,6 +1661,13 @@ function addToCart(product) {
     });
   }
   saveCart();
+  window.ccTrackPixel('AddToCart', {
+    content_ids: [String(product.id)],
+    content_name: product.name || '',
+    content_type: 'product',
+    value: (parseFloat(product.price) || 0) * (product.qty || 1),
+    currency: 'INR'
+  });
   toggleCartDrawer(true);
 }
 
@@ -1718,6 +1757,16 @@ function updateDeliveryPreview() {
 
 function openCheckoutFromCart() {
   if (shoppingCart.length === 0) return;
+  const checkoutValue = shoppingCart.reduce((sum, item) => sum + ((parseFloat(item.price) || 0) * (item.qty || 1)), 0);
+  const checkoutNumItems = shoppingCart.reduce((sum, item) => sum + (item.qty || 1), 0);
+  window.ccTrackPixel('InitiateCheckout', {
+    content_ids: shoppingCart.map(item => String(item.id)),
+    contents: shoppingCart.map(item => ({ id: String(item.id), quantity: item.qty || 1, item_price: parseFloat(item.price) || 0 })),
+    content_type: 'product',
+    num_items: checkoutNumItems,
+    value: checkoutValue,
+    currency: 'INR'
+  });
   toggleCartDrawer(false);
   
   document.getElementById('foName').value = '';
@@ -1916,7 +1965,17 @@ async function submitCartCheckout() {
     msg += `\n━━━━━━━━━━━━━━━━━━\n${E_CAM} Payment screenshot attached.\n${E_CHECK} Please review and process.`;
     
     currentDraftWaMsg = `https://api.whatsapp.com/send?phone=${waNum}&text=${encodeURIComponent(msg)}`;
-    
+
+    currentDraftPixelData = {
+      content_ids: shoppingCart.map(item => String(item.id)),
+      contents: shoppingCart.map(item => ({ id: String(item.id), quantity: item.qty || 1, item_price: parseFloat(item.price) || 0 })),
+      content_type: 'product',
+      num_items: shoppingCart.reduce((sum, item) => sum + (item.qty || 1), 0),
+      value: grandTotal,
+      currency: 'INR'
+    };
+    window.ccTrackPixel('AddPaymentInfo', currentDraftPixelData);
+
     // Close checkout modal, open UPI payment modal
     document.getElementById('frontOrderModal').style.display = 'none';
     openUpiPayModal(orderId, itemsTotal, actualDeliveryCharge, grandTotal, discountAmount, couponInfo ? couponInfo.code : '', isFreeDelivery);
@@ -1982,6 +2041,13 @@ async function confirmOrderViaWhatsApp() {
     console.log('Could not update order status:', e);
   }
   
+  if (currentDraftPixelData) {
+    const purchaseOpts = (currentDraftOrderId && currentDraftOrderId !== 'NEW')
+      ? { eventID: 'cc_order_' + currentDraftOrderId }
+      : undefined;
+    window.ccTrackPixel('Purchase', currentDraftPixelData, purchaseOpts);
+  }
+
   // Clear cart now that order is confirmed
   shoppingCart = [];
   saveCart();
@@ -2000,14 +2066,19 @@ async function confirmOrderViaWhatsApp() {
   currentDraftWaMsg = '';
   currentDraftDelivery = null;
   currentDraftCouponInfo = null;
+  currentDraftPixelData = null;
 }
 
 // ===== Intercept Static WhatsApp Order Clicks to add Image URL & Format =====
 document.addEventListener('click', (e) => {
-  const waBtn = e.target.closest('a[href*="wa.me"]');
+  const waBtn = e.target.closest('a[href*="wa.me"], a[href*="api.whatsapp.com"]');
   if (waBtn) {
     const card = waBtn.closest('.product-card');
-    if (card) {
+    const qoTitleEl = waBtn.querySelector('.qo-title');
+    const contactLabel = (qoTitleEl && qoTitleEl.textContent.trim()) || waBtn.getAttribute('title') || waBtn.textContent.trim().slice(0, 60) || 'WhatsApp';
+    window.ccTrackPixel('Contact', { content_name: contactLabel });
+
+    if (card && waBtn.href.includes('wa.me')) {
       e.preventDefault();
       let hrefUrl;
       try { hrefUrl = new URL(waBtn.href); } catch(err) { return window.open(waBtn.href, '_blank'); }
@@ -2058,6 +2129,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (qrWaBtn) {
     qrWaBtn.onclick = () => {
       const link = currentWaLink;
+      window.ccTrackPixel('Contact', { content_name: 'QR WhatsApp Confirm' });
       closeQR();
       if (link) {
         const w = window.open(link, '_blank');
@@ -2277,14 +2349,28 @@ function quickSearchTag(tag) {
   }
 }
 
+let _pixelSearchTimer = null;
+let _lastPixelSearch = '';
+
 async function handleSearchInput(val) {
   const q = (val || '').trim().toLowerCase();
   const container = document.getElementById('searchResultsBox');
   if (!container) return;
   
   if (!q) {
+    clearTimeout(_pixelSearchTimer);
     renderSearchSuggestions();
     return;
+  }
+
+  if (q.length >= 2) {
+    clearTimeout(_pixelSearchTimer);
+    _pixelSearchTimer = setTimeout(() => {
+      if (q !== _lastPixelSearch) {
+        _lastPixelSearch = q;
+        window.ccTrackPixel('Search', { search_string: q });
+      }
+    }, 800);
   }
   
   if (!allSearchProductsCache && typeof Products !== 'undefined') {
