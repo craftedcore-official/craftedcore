@@ -200,6 +200,30 @@
     .prog-bar { height: 100%; background: linear-gradient(90deg, var(--gold-d), var(--gold)); transition: width .2s; width: 0; }
     .url-tog { font-size: .72rem; color: var(--gold); cursor: pointer; margin-top: .4rem; display: inline-block; }
 
+    /* === PRODUCT GALLERY REORDER === */
+    .pg-gallery { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: .6rem; }
+    .pg-hint { font-size: .74rem; color: var(--text2); margin-top: .5rem; display: none; }
+    .pg-item { position: relative; width: 88px; display: flex; flex-direction: column; align-items: center; flex-shrink: 0; border-radius: 10px; padding: 3px; transition: var(--tr); border: 1.5px solid transparent; }
+    .pg-item.dragging { opacity: .4; }
+    .pg-item.drag-over { border-color: var(--gold); background: rgba(200,138,88,.12); transform: translateY(-2px); }
+    .pg-thumb { position: relative; width: 80px; height: 80px; border-radius: 8px; overflow: hidden; border: 2px solid var(--border2); background: #111; user-select: none; }
+    .pg-item.is-main .pg-thumb { border-color: var(--gold); }
+    .pg-thumb.can-drag { cursor: grab; }
+    .pg-thumb.can-drag:active { cursor: grabbing; }
+    .pg-thumb img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+    .pg-pos { position: absolute; top: 3px; left: 3px; background: rgba(0,0,0,.78); color: #fff; font-size: .62rem; font-weight: 800; padding: 1px 5px; border-radius: 5px; line-height: 1.3; }
+    .pg-item.is-main .pg-pos { background: var(--gold); color: #000; }
+    .pg-del { position: absolute; top: 0; right: 0; background: rgba(0,0,0,.72); color: #fff; border: none; cursor: pointer; font-size: .72rem; padding: 2px 6px; border-bottom-left-radius: 6px; line-height: 1.2; }
+    .pg-del:hover { background: var(--red); }
+    .pg-main-tag { position: absolute; bottom: 0; left: 0; width: 100%; text-align: center; background: rgba(0,0,0,.7); color: var(--gold); font-size: .58rem; font-weight: 800; padding: 2px 0; letter-spacing: .3px; }
+    .pg-main-btn { position: absolute; bottom: 0; left: 0; width: 100%; text-align: center; background: rgba(212,175,55,.92); color: #000; border: none; cursor: pointer; font-size: .62rem; font-weight: 800; padding: 2px 0; }
+    .pg-main-btn:hover { background: var(--gold-l); }
+    .pg-move-bar { display: flex; gap: 4px; width: 80px; margin-top: 4px; }
+    .pg-move-btn { flex: 1; height: 24px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg3); color: var(--text); font-size: .72rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: var(--tr); }
+    .pg-move-btn:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); background: rgba(200,138,88,.12); }
+    .pg-move-btn:disabled { opacity: .28; cursor: not-allowed; }
+    .pg-color-sel { width: 80px; font-size: .68rem !important; padding: 3px 4px; margin-top: 4px; border: 1px solid var(--border); background: var(--bg3); color: var(--text); border-radius: 6px; }
+
     /* === TABS === */
     .tab-nav { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 1.4rem; overflow-x: auto; gap: 0; }
     .tab-btn { padding: .65rem 1.1rem; font-size: .84rem; font-weight: 600; color: var(--text2); border: none; background: none; cursor: pointer; white-space: nowrap; border-bottom: 2px solid transparent; transition: var(--tr); }
@@ -1614,7 +1638,8 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
           <input type="file" id="pSingleCropFile" accept="image/*" style="display:none;" onchange="if(this.files[0]) prodUpload(this.files[0])" />
         </div>
         <input type="text" class="fctl" id="pUrlIn" placeholder="https://..." style="display:none;margin-top:.4rem;" onchange="previewProdUrl(this.value)" />
-        <div id="pGallery" style="display:flex;gap:.6rem;margin-top:.6rem;overflow-x:auto;padding-bottom:4px;"></div>
+        <div id="pGalleryHint" class="pg-hint">💡 Order: <b>#1</b> = Main image, <b>#2</b> = Hover/2nd image. Drag photos or use <b>◀ ▶</b> to reorder.</div>
+        <div id="pGallery" class="pg-gallery"></div>
         <div style="margin-top:.55rem;display:flex;gap:.65rem;align-items:center;flex-wrap:wrap;">
           <button type="button" class="btn" id="btnScanProdAI" style="background:linear-gradient(135deg,var(--gold-d),var(--gold));color:#fff;font-size:.8rem;padding:.45rem .85rem;border-radius:10px;font-weight:700;" onclick="autoGenerateAI(this)">
             📸✨ Scan Photo with AI (Auto Title, Desc &amp; SEO)
@@ -2571,6 +2596,7 @@ function openProdModal() {
   }
   document.querySelectorAll('.sc-chk').forEach(c => c.checked = false);
   window.pgImageColors = {};
+  window._pgDragIdx = null;
   const pF = document.getElementById('pFile'); if (pF) pF.value = '';
   const pPW = document.getElementById('pPW'); if (pPW) pPW.style.display = 'none';
   const pPB = document.getElementById('pPB'); if (pPB) pPB.style.width = '0%';
@@ -2635,6 +2661,7 @@ function editProd(id) {
   });
   
   window.pgImageColors = cust.image_colors || {};
+  window._pgDragIdx = null;
   const pF = document.getElementById('pFile'); if (pF) pF.value = '';
   const pPW = document.getElementById('pPW'); if (pPW) pPW.style.display = 'none';
   const pPB = document.getElementById('pPB'); if (pPB) pPB.style.width = '0%';
@@ -3551,30 +3578,48 @@ function changePw() {
 // ─── UPLOADS ─────────────────────────────────────────────────
 function onDrag(e, id)  { e.preventDefault(); document.getElementById(id).classList.add('drag'); }
 function offDrag(id)    { document.getElementById(id).classList.remove('drag'); }
-function onDropProd(e)  { e.preventDefault(); offDrag('pUA'); const files=e.dataTransfer.files; if(files.length) handleProdFiles(files); }
+function onDropProd(e)  {
+  e.preventDefault();
+  offDrag('pUA');
+  if (window._pgDragIdx !== null && window._pgDragIdx !== undefined) return;
+  const files = e.dataTransfer && e.dataTransfer.files;
+  if (files && files.length) handleProdFiles(files);
+}
 function onDropHero(e)  { e.preventDefault(); offDrag('heroUA'); const f=e.dataTransfer.files[0]; if(f) heroUpload(f); }
 function onDropLogo(e)  { e.preventDefault(); offDrag('logoUA'); const f=e.dataTransfer.files[0]; if(f) logoUpload(f); }
 function onDropQR(e)    { e.preventDefault(); offDrag('qrUA'); const f=e.dataTransfer.files[0]; if(f) qrUpload(f); }
 function onDropCat(e)   { e.preventDefault(); offDrag('cUA'); const f=e.dataTransfer.files[0]; if(f) catUpload(f); }
 function toggleEl(id)   { const el=document.getElementById(id); el.style.display = el.style.display==='none'?'block':'none'; }
+
+function getProdImageUrls() {
+  const el = document.getElementById('pImgUrl');
+  return el ? el.value.split(',').map(s => s.trim()).filter(Boolean) : [];
+}
+
+function setProdImageUrls(urls) {
+  const el = document.getElementById('pImgUrl');
+  if (el) el.value = (urls || []).map(s => String(s).trim()).filter(Boolean).join(',');
+  renderPGallery();
+}
+
 function previewProdUrl(url) {
-  if(!url) return;
-  let curr = document.getElementById('pImgUrl').value.split(',').filter(s=>s);
-  curr.push(url);
-  document.getElementById('pImgUrl').value = curr.join(',');
+  const cleanUrl = (url || '').trim();
+  if (!cleanUrl) return;
+  const curr = getProdImageUrls();
+  curr.push(cleanUrl);
   document.getElementById('pUrlIn').value = '';
   document.getElementById('pUrlIn').style.display = 'none';
-  renderPGallery();
+  setProdImageUrls(curr);
 }
 
 function renderPGallery() {
   const g = document.getElementById('pGallery');
-  if(!g) return;
+  if (!g) return;
   g.innerHTML = '';
-  let urls = document.getElementById('pImgUrl').value.split(',').map(s=>s.trim()).filter(s=>s);
-  
+  const urls = getProdImageUrls();
+
   const colorsText = document.getElementById('pColors').value.trim();
-  const colors = colorsText ? colorsText.split(',').map(c => c.trim()).filter(c => c) : [];
+  const colors = colorsText ? colorsText.split(',').map(c => c.trim()).filter(Boolean) : [];
   if (!window.pgImageColors) window.pgImageColors = {};
 
   const uIcon = document.getElementById('pUIcon');
@@ -3589,47 +3634,185 @@ function renderPGallery() {
     }
   }
 
+  const hintEl = document.getElementById('pGalleryHint');
+  if (hintEl) hintEl.style.display = urls.length > 1 ? 'block' : 'none';
+
   urls.forEach((url, i) => {
-    let selectHtml = '';
-    if (colors.length > 0) {
-      let opts = `<option value="">-- No Color --</option>`;
-      colors.forEach(c => {
-        const sel = (window.pgImageColors[url] === c) ? 'selected' : '';
-        opts += `<option value="${c}" ${sel}>${c}</option>`;
-      });
-      selectHtml = `<select style="width:100%;font-size:0.65rem;padding:2px;margin-top:4px;border:1px solid #444;background:#222;color:#fff;border-radius:4px;" onchange="window.pgImageColors['${url}']=this.value">${opts}</select>`;
+    const item = document.createElement('div');
+    item.className = 'pg-item' + (i === 0 ? ' is-main' : '');
+
+    const thumb = document.createElement('div');
+    thumb.className = 'pg-thumb' + (urls.length > 1 ? ' can-drag' : '');
+    if (urls.length > 1) thumb.draggable = true;
+
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = `Product image ${i + 1}`;
+    img.onerror = function() { this.src = 'images/product_mug.jpg'; };
+    thumb.appendChild(img);
+
+    const posBadge = document.createElement('span');
+    posBadge.className = 'pg-pos';
+    posBadge.textContent = `#${i + 1}`;
+    thumb.appendChild(posBadge);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'pg-del';
+    delBtn.title = 'Remove image';
+    delBtn.textContent = '✕';
+    delBtn.onclick = (e) => {
+      e.stopPropagation();
+      remPGal(i);
+    };
+    thumb.appendChild(delBtn);
+
+    if (i === 0) {
+      const mainTag = document.createElement('div');
+      mainTag.className = 'pg-main-tag';
+      mainTag.textContent = '★ MAIN';
+      thumb.appendChild(mainTag);
+    } else {
+      const mainBtn = document.createElement('button');
+      mainBtn.type = 'button';
+      mainBtn.className = 'pg-main-btn';
+      mainBtn.title = 'Set as Main (#1) image';
+      mainBtn.textContent = 'MAIN';
+      mainBtn.onclick = (e) => {
+        e.stopPropagation();
+        mainPGal(i);
+      };
+      thumb.appendChild(mainBtn);
     }
 
-    g.innerHTML += `
-      <div style="position:relative; width:72px; display:flex; flex-direction:column; align-items:center; flex-shrink:0;">
-        <div style="position:relative; width:68px; height:68px; border-radius:8px; overflow:hidden; border:2px solid ${i===0?'var(--gold)':'var(--border2)'}; background:#111;">
-          <img src="${url}" style="width:100%;height:100%;object-fit:cover;" onerror="this.src='images/product_mug.jpg'" />
-          <div style="position:absolute;top:0;right:0;background:rgba(0,0,0,0.65);color:#fff;cursor:pointer;font-size:.7rem;padding:2px 5px;border-bottom-left-radius:4px;" onclick="remPGal(${i})" title="Remove image">✕</div>
-          ${i !== 0 ? `<div style="position:absolute;bottom:0;left:0;width:100%;text-align:center;background:rgba(212,175,55,0.9);color:#000;cursor:pointer;font-size:.6rem;font-weight:bold;padding:2px;" onclick="mainPGal(${i})">MAIN</div>` : '<div style="position:absolute;bottom:0;left:0;width:100%;text-align:center;background:rgba(0,0,0,0.6);color:var(--gold);font-size:.55rem;font-weight:700;padding:1px;">PRIMARY</div>'}
-        </div>
-        ${selectHtml}
-      </div>
-    `;
+    item.appendChild(thumb);
+
+    if (urls.length > 1) {
+      const moveBar = document.createElement('div');
+      moveBar.className = 'pg-move-bar';
+
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'pg-move-btn';
+      prevBtn.textContent = '◀';
+      prevBtn.title = 'Move earlier (aage)';
+      prevBtn.disabled = (i === 0);
+      prevBtn.onclick = () => movePGal(i, -1);
+
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'pg-move-btn';
+      nextBtn.textContent = '▶';
+      nextBtn.title = 'Move later (piche)';
+      nextBtn.disabled = (i === urls.length - 1);
+      nextBtn.onclick = () => movePGal(i, 1);
+
+      moveBar.appendChild(prevBtn);
+      moveBar.appendChild(nextBtn);
+      item.appendChild(moveBar);
+
+      thumb.addEventListener('dragstart', (e) => {
+        window._pgDragIdx = i;
+        item.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          try { e.dataTransfer.setData('text/plain', String(i)); } catch(_) {}
+        }
+        e.stopPropagation();
+      });
+
+      thumb.addEventListener('dragend', (e) => {
+        window._pgDragIdx = null;
+        g.querySelectorAll('.pg-item').forEach(el => el.classList.remove('dragging', 'drag-over'));
+        e.stopPropagation();
+      });
+
+      item.addEventListener('dragover', (e) => {
+        if (window._pgDragIdx === null || window._pgDragIdx === undefined) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        if (window._pgDragIdx !== i) item.classList.add('drag-over');
+      });
+
+      item.addEventListener('dragleave', () => {
+        item.classList.remove('drag-over');
+      });
+
+      item.addEventListener('drop', (e) => {
+        if (window._pgDragIdx === null || window._pgDragIdx === undefined) return;
+        e.preventDefault();
+        e.stopPropagation();
+        item.classList.remove('drag-over');
+        const fromIdx = window._pgDragIdx;
+        window._pgDragIdx = null;
+        if (fromIdx !== i) reorderPGal(fromIdx, i);
+      });
+    }
+
+    if (colors.length > 0) {
+      const sel = document.createElement('select');
+      sel.className = 'pg-color-sel';
+
+      const emptyOpt = document.createElement('option');
+      emptyOpt.value = '';
+      emptyOpt.textContent = 'No Color';
+      sel.appendChild(emptyOpt);
+
+      colors.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        if (window.pgImageColors[url] === c) opt.selected = true;
+        sel.appendChild(opt);
+      });
+
+      sel.onchange = () => { window.pgImageColors[url] = sel.value; };
+      item.appendChild(sel);
+    }
+
+    g.appendChild(item);
   });
-  document.getElementById('pImgUrl').value = urls.join(',');
+
+  const pImgUrlEl = document.getElementById('pImgUrl');
+  if (pImgUrlEl) pImgUrlEl.value = urls.join(',');
 }
 
 function remPGal(i) {
-  let urls = document.getElementById('pImgUrl').value.split(',').filter(s=>s);
-  urls.splice(i, 1);
-  document.getElementById('pImgUrl').value = urls.join(',');
-  renderPGallery();
+  const urls = getProdImageUrls();
+  if (i < 0 || i >= urls.length) return;
+  const [removed] = urls.splice(i, 1);
+  if (removed && window.pgImageColors && !urls.includes(removed)) {
+    delete window.pgImageColors[removed];
+  }
+  setProdImageUrls(urls);
 }
 
 function mainPGal(i) {
-  let urls = document.getElementById('pImgUrl').value.split(',').filter(s=>s);
-  if(i>0 && i<urls.length) {
-    const temp = urls[0];
-    urls[0] = urls[i];
-    urls[i] = temp;
-    document.getElementById('pImgUrl').value = urls.join(',');
-    renderPGallery();
+  const urls = getProdImageUrls();
+  if (i > 0 && i < urls.length) {
+    const [picked] = urls.splice(i, 1);
+    urls.unshift(picked);
+    setProdImageUrls(urls);
   }
+}
+
+function movePGal(i, delta) {
+  const urls = getProdImageUrls();
+  const target = i + delta;
+  if (i < 0 || i >= urls.length || target < 0 || target >= urls.length) return;
+  const temp = urls[i];
+  urls[i] = urls[target];
+  urls[target] = temp;
+  setProdImageUrls(urls);
+}
+
+function reorderPGal(fromIdx, toIdx) {
+  const urls = getProdImageUrls();
+  if (fromIdx < 0 || fromIdx >= urls.length || toIdx < 0 || toIdx >= urls.length || fromIdx === toIdx) return;
+  const [moved] = urls.splice(fromIdx, 1);
+  urls.splice(toIdx, 0, moved);
+  setProdImageUrls(urls);
 }
 function previewHeroUrl(url) { document.getElementById('heroImgUrl').value = url; const img=document.getElementById('heroPre'); img.src=url; img.style.display=url?'block':'none'; }
 function previewLogoUrl(url) { document.getElementById('logoImgUrl').value = url; const img=document.getElementById('logoPre'); img.src=url; img.style.display=url?'block':'none'; }
@@ -3702,11 +3885,10 @@ async function doCropAndUpload() {
         const previewDataUrl = await blobToDataUrl(blob).catch(() => '');
         const url = await uploadImage(file, pct => { document.getElementById('pPB').style.width = pct + '%'; });
         if (previewDataUrl) window._aiImageCache[url] = previewDataUrl;
-        let curr = document.getElementById('pImgUrl').value.split(',').filter(s=>s);
+        const curr = getProdImageUrls();
         curr.push(url);
-        document.getElementById('pImgUrl').value = curr.join(',');
         document.getElementById('pPW').style.display = 'none';
-        renderPGallery();
+        setProdImageUrls(curr);
         toast('✅ Image cropped & uploaded!', 'success');
         // Process next file in queue if multi-crop
         if (window._prodFileQueue && window._prodFileQueue.length > 0) {
@@ -3849,10 +4031,9 @@ async function quickProdUpload(files) {
         if (pb) pb.style.width = Math.max(10, overall) + '%';
       });
       if (cachedDataUrl) window._aiImageCache[url] = cachedDataUrl;
-      let curr = document.getElementById('pImgUrl').value.split(',').map(s=>s.trim()).filter(s=>s);
+      const curr = getProdImageUrls();
       curr.push(url);
-      document.getElementById('pImgUrl').value = curr.join(',');
-      renderPGallery(); // Show image immediately on screen!
+      setProdImageUrls(curr); // Show image immediately on screen!
       done++;
     } catch(e) {
       console.error('Quick upload failed for', rawFile.name, e);
