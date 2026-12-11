@@ -224,6 +224,33 @@
     .pg-move-btn:disabled { opacity: .28; cursor: not-allowed; }
     .pg-color-sel { width: 80px; font-size: .68rem !important; padding: 3px 4px; margin-top: 4px; border: 1px solid var(--border); background: var(--bg3); color: var(--text); border-radius: 6px; }
 
+    /* === FEATURED PRODUCT ORDER === */
+    .feat-pos-pill { display: inline-flex; align-items: center; gap: .2rem; padding: .15rem .5rem; border-radius: 999px; font-size: .7rem; font-weight: 800; background: rgba(200,138,88,.16); color: var(--gold); border: 1px solid rgba(200,138,88,.35); cursor: pointer; margin-left: .45rem; transition: var(--tr); }
+    .feat-pos-pill:hover { background: var(--gold); color: #000; }
+    .feat-banner { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .9rem 1.2rem; border-bottom: 1px solid var(--border); background: rgba(200,138,88,.04); }
+    .feat-quick-bar { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; padding: .85rem 1.2rem; border-bottom: 1px solid var(--border2); background: var(--bg3); }
+    .feat-quick-bar select { flex: 1; min-width: 210px; }
+    .feat-list { display: flex; flex-direction: column; gap: .65rem; padding: 1rem 1.2rem; }
+    .feat-item { display: flex; align-items: center; justify-content: space-between; gap: .8rem; background: var(--bg3); border: 1px solid var(--border2); border-radius: 12px; padding: .7rem .9rem; transition: var(--tr); }
+    .feat-item.is-first { border-color: var(--gold); background: rgba(200,138,88,.08); }
+    .feat-item.dragging { opacity: .42; }
+    .feat-item.drag-over { border-color: var(--gold); background: rgba(200,138,88,.15); transform: translateY(-2px); }
+    .feat-left { display: flex; align-items: center; gap: .75rem; min-width: 0; flex: 1; }
+    .feat-drag { color: var(--text3); font-size: 1.05rem; cursor: grab; user-select: none; padding: .2rem .25rem; flex-shrink: 0; }
+    .feat-drag:active { cursor: grabbing; }
+    .feat-rank { min-width: 58px; text-align: center; padding: .28rem .5rem; border-radius: 8px; font-size: .74rem; font-weight: 800; background: var(--bg4); color: var(--text2); border: 1px solid var(--border2); flex-shrink: 0; }
+    .feat-item.is-first .feat-rank { background: var(--gold); color: #000; border-color: var(--gold); }
+    .feat-info { min-width: 0; flex: 1; }
+    .feat-name { font-weight: 700; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .feat-meta { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .76rem; color: var(--gold); margin-top: .18rem; }
+    .feat-acts { display: flex; align-items: center; gap: .38rem; flex-shrink: 0; flex-wrap: wrap; }
+    .feat-btn { height: 30px; padding: 0 .6rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg2); color: var(--text); font-size: .75rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: .25rem; transition: var(--tr); }
+    .feat-btn:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); background: rgba(200,138,88,.12); }
+    .feat-btn:disabled { opacity: .28; cursor: not-allowed; }
+    .feat-btn-top { background: rgba(200,138,88,.14); color: var(--gold); border-color: rgba(200,138,88,.35); }
+    .feat-btn-del { color: var(--red); border-color: rgba(224,85,85,.28); }
+    .feat-btn-del:hover:not(:disabled) { background: rgba(224,85,85,.14); border-color: var(--red); color: var(--red); }
+
     /* === TABS === */
     .tab-nav { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 1.4rem; overflow-x: auto; gap: 0; }
     .tab-btn { padding: .65rem 1.1rem; font-size: .84rem; font-weight: 600; color: var(--text2); border: none; background: none; cursor: pointer; white-space: nowrap; border-bottom: 2px solid transparent; transition: var(--tr); }
@@ -278,6 +305,8 @@
       input, select, textarea { font-size: 16px !important; }
       #toastWrap { right: .75rem; left: .75rem; bottom: .75rem; }
       .toast { min-width: 0; width: 100%; }
+      .feat-item { flex-direction: column; align-items: stretch; gap: .6rem; }
+      .feat-acts { justify-content: flex-end; }
     }
     @media (max-width: 420px) {
       .cat-grid { grid-template-columns: 1fr; }
@@ -620,7 +649,7 @@
           <div class="stat-card"><div class="stat-val" id="sCancel">0</div><div class="stat-lbl">Total Cancel</div></div>
           <div class="stat-card"><div class="stat-val" id="sDraft">0</div><div class="stat-lbl">Total Draft</div></div>
           <div class="stat-card"><div class="stat-val" id="sP">0</div><div class="stat-lbl">Products</div></div>
-          <div class="stat-card"><div class="stat-val" id="sF">0</div><div class="stat-lbl">Featured</div></div>
+          <div class="stat-card" style="cursor:pointer;" onclick="openFeaturedOrderTab()" title="Click to reorder featured products"><div class="stat-val" id="sF">0</div><div class="stat-lbl">⭐ Featured</div></div>
           <div class="stat-card"><div class="stat-val" id="sC">0</div><div class="stat-lbl">Categories</div></div>
           <div class="stat-card" style="cursor:pointer;" onclick="showPage('seo',document.getElementById('nav-seo'))" title="Click to open AI SEO Manager"><div class="stat-val" id="sSeo" style="color:var(--green)">100%</div><div class="stat-lbl">🚀 Google SEO Rank</div></div>
         </div>
@@ -667,17 +696,37 @@
       <!-- ═════ PRODUCTS ═════ -->
       <div class="page" id="page-products">
         <div class="pg-hdr">
-          <div><div class="pg-title">Products</div><div class="pg-sub">Manage catalog items</div></div>
+          <div><div class="pg-title">Products</div><div class="pg-sub">Manage catalog items &amp; homepage featured order</div></div>
           <button class="btn btn-primary" onclick="openProdModal()">➕ Add Product</button>
         </div>
-        <div class="table-card">
+        <div class="tab-nav" style="margin-bottom:1rem;">
+          <button type="button" class="tab-btn active" id="prodTabAll" onclick="switchProdTab('all')">📦 All Products</button>
+          <button type="button" class="tab-btn" id="prodTabFeat" onclick="switchProdTab('featured')">⭐ Featured Order (<span id="featTabCount">0</span>)</button>
+        </div>
+        <div class="table-card" id="prodAllPane">
           <div class="table-tb">
-            <input type="text" class="srch-in" placeholder="🔍 Search products..." oninput="srchProds(this.value)" />
+            <input type="text" class="srch-in" id="prodSearchIn" placeholder="🔍 Search products..." oninput="srchProds(this.value)" />
             <select class="fil-sel" id="catFil" onchange="filProds(this.value)">
               <option value="">All Categories</option>
             </select>
           </div>
           <div id="prodTbl"><div class="loading-ov"><div class="spinner"></div></div></div>
+        </div>
+        <div class="table-card" id="prodFeatPane" style="display:none;">
+          <div class="feat-banner">
+            <div>
+              <div style="font-weight:700;font-size:.95rem;">⭐ Homepage Featured Products Order</div>
+              <div style="font-size:.78rem;color:var(--text2);margin-top:.15rem;">Upar-niche (<b>▲ ▼</b>), <b>⬆ #1</b> button ya drag-and-drop se set karein — <b>#1</b> website par sabse pehle dikhega.</div>
+            </div>
+            <span id="featOrderStatus" style="font-size:.78rem;font-weight:700;color:var(--green);">✅ Synced</span>
+          </div>
+          <div class="feat-quick-bar">
+            <select class="fil-sel" id="featQuickAddSel">
+              <option value="">-- Select product to add as #1 Featured --</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" onclick="addProdToFeaturedTop()">⭐ Add to #1 (First)</button>
+          </div>
+          <div id="featuredOrderList" class="feat-list"><div class="loading-ov"><div class="spinner"></div></div></div>
         </div>
       </div>
 
@@ -2096,7 +2145,7 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
 <!-- Image Cropper -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 
-<script src="js/db.js?v=100"></script>
+<script src="js/db.js?v=101"></script>
 <script>
 // ─── AUTH ────────────────────────────────────────────────────
 function getAdmPass() { 
@@ -2526,14 +2575,77 @@ async function saveOrder() {
 }
 
 // ─── PRODUCTS ────────────────────────────────────────────────
-let _prods = [], _cats = [];
+let _prods = [], _cats = [], _featuredOrder = [];
+let _featOrderSaving = false, _featOrderDirty = false, _featDragId = null, _prodsLoading = false;
+
+function switchProdTab(tab) {
+  const isFeat = tab === 'featured';
+  const allPane = document.getElementById('prodAllPane');
+  const featPane = document.getElementById('prodFeatPane');
+  const allBtn = document.getElementById('prodTabAll');
+  const featBtn = document.getElementById('prodTabFeat');
+  if (allPane) allPane.style.display = isFeat ? 'none' : 'block';
+  if (featPane) featPane.style.display = isFeat ? 'block' : 'none';
+  if (allBtn) allBtn.classList.toggle('active', !isFeat);
+  if (featBtn) featBtn.classList.toggle('active', isFeat);
+  if (isFeat && !_prodsLoading) renderFeaturedOrder();
+}
+
+function openFeaturedOrderTab() {
+  showPage('products', document.getElementById('nav-products'));
+  switchProdTab('featured');
+}
+
+function getOrderedFeaturedProds() {
+  if (typeof sortFeaturedProducts === 'function') {
+    return sortFeaturedProducts(_prods, _featuredOrder);
+  }
+  return _prods.filter(p => p && p.is_featured);
+}
+
+function updateFeaturedCounts() {
+  const count = _prods.filter(p => p && p.is_featured).length;
+  const tabCountEl = document.getElementById('featTabCount');
+  if (tabCountEl) tabCountEl.textContent = count;
+  const dashCountEl = document.getElementById('sF');
+  if (dashCountEl) dashCountEl.textContent = count;
+}
+
+function getFilteredProds() {
+  const q = (document.getElementById('prodSearchIn')?.value || '').toLowerCase();
+  const cat = document.getElementById('catFil')?.value || '';
+  return _prods.filter(p => {
+    const matchQ = !q || (p.name || '').toLowerCase().includes(q) || (p.sku || '').toLowerCase().includes(q);
+    const matchCat = !cat || p.category_slug === cat;
+    return matchQ && matchCat;
+  });
+}
+
 async function loadProds() {
+  _prodsLoading = true;
   document.getElementById('prodTbl').innerHTML = '<div class="loading-ov"><div class="spinner"></div></div>';
+  const featListEl = document.getElementById('featuredOrderList');
+  if (featListEl) featListEl.innerHTML = '<div class="loading-ov"><div class="spinner"></div></div>';
   try {
-    [_prods, _cats] = await Promise.all([Products.getAll(), Categories.getAll()]);
-    renderProds(_prods);
+    const [prods, cats, orderRaw] = await Promise.all([
+      Products.getAll(),
+      Categories.getAll(),
+      SiteSettings.get('featured_order').catch(() => '')
+    ]);
+    _prods = prods;
+    _cats = cats;
+    _featuredOrder = (typeof sortFeaturedProducts === 'function'
+      ? sortFeaturedProducts(_prods, orderRaw)
+      : _prods.filter(p => p && p.is_featured)
+    ).map(p => String(p.id));
+    updateFeaturedCounts();
+    renderProds(getFilteredProds());
+    renderFeaturedOrder();
   } catch(e) {
     document.getElementById('prodTbl').innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div>Database connection issue.</div>`;
+    if (featListEl) featListEl.innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div>Database connection issue.</div>`;
+  } finally {
+    _prodsLoading = false;
   }
 }
 
@@ -2542,23 +2654,33 @@ function renderProds(ps) {
     document.getElementById('prodTbl').innerHTML = `<div class="empty"><div class="empty-icon">📦</div>No products yet.<br/><br/><button class="btn btn-primary" onclick="openProdModal()">➕ Add First Product</button></div>`;
     return;
   }
-  const rows = ps.map(p => `
+  const featRankMap = new Map();
+  getOrderedFeaturedProds().forEach((fp, idx) => featRankMap.set(String(fp.id), idx + 1));
+
+  const rows = ps.map(p => {
+    const fRank = p.is_featured ? featRankMap.get(String(p.id)) : null;
+    const rankPill = fRank ? `<span class="feat-pos-pill" onclick="switchProdTab('featured')" title="Click to change featured position">#${fRank}</span>` : '';
+    return `
     <tr>
       <td><img class="thumb" src="${p.image_url ? p.image_url.split(',')[0] : ''}" alt="" onerror="this.style.background='var(--bg4)';this.src=''" /></td>
       <td><div class="prod-n">${p.name}</div><div class="prod-p">₹${p.price}${p.badge?` &nbsp;<span class="bdg bdg-cat">${p.badge}</span>`:''}</div></td>
       <td style="font-family:monospace;font-size:.8rem;color:var(--text2);">${p.sku||'—'}</td>
       <td><span class="bdg bdg-cat">${p.category_name||p.category_slug||'—'}</span></td>
       <td>
-        <label class="tog">
-          <input type="checkbox" ${p.is_featured?'checked':''} onchange="togFeat(${p.id},this.checked)" />
-          <span class="tog-sl"></span>
-        </label>
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:.2rem;">
+          <label class="tog">
+            <input type="checkbox" ${p.is_featured?'checked':''} onchange="togFeat(${p.id},this.checked)" />
+            <span class="tog-sl"></span>
+          </label>
+          ${rankPill}
+        </div>
       </td>
       <td class="act-cell">
         <button class="btn btn-ghost btn-icon btn-sm" onclick="editProd(${p.id})">✏️</button>
         <button class="btn btn-danger btn-icon btn-sm" data-name="${(p.name||'').replace(/"/g, '&quot;')}" onclick="confDel('product',${p.id},this.getAttribute('data-name'))">🗑️</button>
       </td>
-    </tr>`).join('');
+    </tr>`;
+  }).join('');
   document.getElementById('prodTbl').innerHTML = `
     <table>
       <thead><tr><th>Image</th><th>Name / Badge</th><th>SKU</th><th>Category</th><th>Featured</th><th>Actions</th></tr></thead>
@@ -2566,12 +2688,295 @@ function renderProds(ps) {
     </table>`;
 }
 
-function srchProds(q) { const ql = q.toLowerCase(); renderProds(_prods.filter(p => p.name.toLowerCase().includes(ql) || (p.sku||'').toLowerCase().includes(ql))); }
-function filProds(s)  { renderProds(s ? _prods.filter(p => p.category_slug === s) : _prods); }
+function srchProds() { renderProds(getFilteredProds()); }
+function filProds()  { renderProds(getFilteredProds()); }
+
+function renderFeaturedOrder() {
+  const listEl = document.getElementById('featuredOrderList');
+  if (!listEl) return;
+
+  const quickSel = document.getElementById('featQuickAddSel');
+  if (quickSel) {
+    quickSel.innerHTML = '';
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = '';
+    defaultOpt.textContent = '-- Select non-featured product to put at #1 --';
+    quickSel.appendChild(defaultOpt);
+    _prods.filter(p => p && !p.is_featured).forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = String(p.id);
+      opt.textContent = `${p.name} (₹${p.price})`;
+      quickSel.appendChild(opt);
+    });
+  }
+
+  const ordered = getOrderedFeaturedProds();
+  listEl.innerHTML = '';
+  if (!ordered.length) {
+    listEl.innerHTML = `<div class="empty"><div class="empty-icon">⭐</div>No featured products yet. Toggle ⭐ Featured in All Products or pick one above!</div>`;
+    return;
+  }
+
+  ordered.forEach((p, idx) => {
+    const idStr = String(p.id);
+    const isFirst = idx === 0;
+    const isLast = idx === ordered.length - 1;
+
+    const item = document.createElement('div');
+    item.className = 'feat-item' + (isFirst ? ' is-first' : '');
+    item.draggable = ordered.length > 1;
+    item.dataset.prodId = idStr;
+
+    const left = document.createElement('div');
+    left.className = 'feat-left';
+
+    if (ordered.length > 1) {
+      const drag = document.createElement('span');
+      drag.className = 'feat-drag';
+      drag.title = 'Drag to reorder';
+      drag.textContent = '⋮⋮';
+      left.appendChild(drag);
+    }
+
+    const rank = document.createElement('div');
+    rank.className = 'feat-rank';
+    rank.textContent = isFirst ? '#1 FIRST' : `#${idx + 1}`;
+    left.appendChild(rank);
+
+    const img = document.createElement('img');
+    img.className = 'thumb';
+    img.src = p.image_url ? p.image_url.split(',')[0].trim() : '';
+    img.alt = p.name || '';
+    img.onerror = function() { this.style.background = 'var(--bg4)'; this.src = ''; };
+    left.appendChild(img);
+
+    const info = document.createElement('div');
+    info.className = 'feat-info';
+    const nameEl = document.createElement('div');
+    nameEl.className = 'feat-name';
+    nameEl.textContent = p.name || '';
+    const metaEl = document.createElement('div');
+    metaEl.className = 'feat-meta';
+    const priceSpan = document.createElement('span');
+    priceSpan.textContent = `₹${p.price}`;
+    metaEl.appendChild(priceSpan);
+    if (p.category_name || p.category_slug) {
+      const catSpan = document.createElement('span');
+      catSpan.className = 'bdg bdg-cat';
+      catSpan.textContent = p.category_name || p.category_slug;
+      metaEl.appendChild(catSpan);
+    }
+    info.appendChild(nameEl);
+    info.appendChild(metaEl);
+    left.appendChild(info);
+
+    const acts = document.createElement('div');
+    acts.className = 'feat-acts';
+
+    const topBtn = document.createElement('button');
+    topBtn.type = 'button';
+    topBtn.className = 'feat-btn feat-btn-top';
+    topBtn.textContent = '⬆ #1';
+    topBtn.title = 'Move to #1 (Show First)';
+    topBtn.disabled = isFirst;
+    topBtn.onclick = () => makeFeatFirst(p.id);
+
+    const upBtn = document.createElement('button');
+    upBtn.type = 'button';
+    upBtn.className = 'feat-btn';
+    upBtn.textContent = '▲';
+    upBtn.title = 'Move up';
+    upBtn.disabled = isFirst;
+    upBtn.onclick = () => moveFeatOrder(p.id, -1);
+
+    const downBtn = document.createElement('button');
+    downBtn.type = 'button';
+    downBtn.className = 'feat-btn';
+    downBtn.textContent = '▼';
+    downBtn.title = 'Move down';
+    downBtn.disabled = isLast;
+    downBtn.onclick = () => moveFeatOrder(p.id, 1);
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'feat-btn';
+    editBtn.textContent = '✏️';
+    editBtn.title = 'Edit product';
+    editBtn.onclick = () => editProd(p.id);
+
+    const remBtn = document.createElement('button');
+    remBtn.type = 'button';
+    remBtn.className = 'feat-btn feat-btn-del';
+    remBtn.textContent = '✕';
+    remBtn.title = 'Remove from Featured';
+    remBtn.onclick = () => togFeat(p.id, false);
+
+    acts.appendChild(topBtn);
+    acts.appendChild(upBtn);
+    acts.appendChild(downBtn);
+    acts.appendChild(editBtn);
+    acts.appendChild(remBtn);
+
+    item.appendChild(left);
+    item.appendChild(acts);
+
+    if (ordered.length > 1) {
+      item.addEventListener('dragstart', (e) => {
+        _featDragId = idStr;
+        item.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          try { e.dataTransfer.setData('text/plain', idStr); } catch(_) {}
+        }
+      });
+      item.addEventListener('dragend', () => {
+        _featDragId = null;
+        listEl.querySelectorAll('.feat-item').forEach(el => el.classList.remove('dragging', 'drag-over'));
+      });
+      item.addEventListener('dragover', (e) => {
+        if (!_featDragId) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        if (_featDragId !== idStr) item.classList.add('drag-over');
+      });
+      item.addEventListener('dragleave', () => item.classList.remove('drag-over'));
+      item.addEventListener('drop', (e) => {
+        if (!_featDragId) return;
+        e.preventDefault();
+        item.classList.remove('drag-over');
+        const fromId = _featDragId;
+        _featDragId = null;
+        if (fromId !== idStr) reorderFeatOrder(fromId, idStr);
+      });
+    }
+
+    listEl.appendChild(item);
+  });
+}
+
+async function persistFeaturedOrder(silent = false) {
+  const statusEl = document.getElementById('featOrderStatus');
+  if (_featOrderSaving) {
+    _featOrderDirty = true;
+    return;
+  }
+  _featOrderSaving = true;
+  if (statusEl) {
+    statusEl.textContent = '⏳ Saving order...';
+    statusEl.style.color = 'var(--gold)';
+  }
+  try {
+    do {
+      _featOrderDirty = false;
+      const cleanIds = _featuredOrder
+        .map(id => {
+          const p = _prods.find(x => String(x.id) === String(id) && x.is_featured);
+          return p ? p.id : null;
+        })
+        .filter(id => id !== null);
+      await SiteSettings.set('featured_order', JSON.stringify(cleanIds));
+    } while (_featOrderDirty);
+    if (statusEl) {
+      statusEl.textContent = '✅ Live order saved';
+      statusEl.style.color = 'var(--green)';
+    }
+    if (!silent) toast('⭐ Featured order saved!', 'success');
+  } catch(e) {
+    console.error('Featured order save failed:', e);
+    if (statusEl) {
+      statusEl.textContent = '❌ Save failed';
+      statusEl.style.color = 'var(--red)';
+    }
+    toast('❌ Error saving featured order', 'error');
+  } finally {
+    _featOrderSaving = false;
+  }
+}
+
+function makeFeatFirst(id) {
+  const idStr = String(id);
+  const current = getOrderedFeaturedProds().map(p => String(p.id));
+  const idx = current.indexOf(idStr);
+  if (idx <= 0) return;
+  current.splice(idx, 1);
+  current.unshift(idStr);
+  _featuredOrder = current;
+  renderFeaturedOrder();
+  renderProds(getFilteredProds());
+  persistFeaturedOrder();
+}
+
+function moveFeatOrder(id, delta) {
+  const idStr = String(id);
+  const current = getOrderedFeaturedProds().map(p => String(p.id));
+  const idx = current.indexOf(idStr);
+  const target = idx + delta;
+  if (idx < 0 || target < 0 || target >= current.length) return;
+  const tmp = current[idx];
+  current[idx] = current[target];
+  current[target] = tmp;
+  _featuredOrder = current;
+  renderFeaturedOrder();
+  renderProds(getFilteredProds());
+  persistFeaturedOrder();
+}
+
+function reorderFeatOrder(fromId, toId) {
+  const current = getOrderedFeaturedProds().map(p => String(p.id));
+  const fromIdx = current.indexOf(String(fromId));
+  const toIdx = current.indexOf(String(toId));
+  if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+  const [moved] = current.splice(fromIdx, 1);
+  current.splice(toIdx, 0, moved);
+  _featuredOrder = current;
+  renderFeaturedOrder();
+  renderProds(getFilteredProds());
+  persistFeaturedOrder();
+}
+
+async function addProdToFeaturedTop() {
+  const sel = document.getElementById('featQuickAddSel');
+  const idStr = sel ? sel.value : '';
+  if (!idStr) { toast('Select a product first!', 'info'); return; }
+  const prod = _prods.find(p => String(p.id) === idStr);
+  if (!prod) return;
+  try {
+    await Products.update(prod.id, { is_featured: true });
+    prod.is_featured = true;
+    const current = getOrderedFeaturedProds().map(p => String(p.id)).filter(x => x !== idStr);
+    current.unshift(idStr);
+    _featuredOrder = current;
+    await persistFeaturedOrder(true);
+    updateFeaturedCounts();
+    renderProds(getFilteredProds());
+    renderFeaturedOrder();
+    toast(`⭐ "${prod.name}" set as #1 Featured!`, 'success');
+  } catch(e) {
+    toast('❌ Error updating featured product', 'error');
+  }
+}
 
 async function togFeat(id, val) {
   try {
     await Products.update(id, { is_featured: val });
+    const idStr = String(id);
+    const wasInOrder = _featuredOrder.includes(idStr);
+    const prod = _prods.find(p => String(p.id) === idStr);
+    if (prod) prod.is_featured = val;
+    const current = getOrderedFeaturedProds().map(p => String(p.id));
+    let orderChanged = false;
+    if (val) {
+      if (!current.includes(idStr)) current.push(idStr);
+      _featuredOrder = current;
+      if (!wasInOrder) orderChanged = true;
+    } else {
+      _featuredOrder = current.filter(x => x !== idStr);
+      if (wasInOrder) orderChanged = true;
+    }
+    if (orderChanged) await persistFeaturedOrder(true);
+    updateFeaturedCounts();
+    renderProds(getFilteredProds());
+    renderFeaturedOrder();
     toast(`⭐ ${val ? 'Featured' : 'Unfeatured'}!`, 'success');
   } catch(e) { toast('❌ Error', 'error'); }
 }
@@ -4104,7 +4509,14 @@ function confDel(type, id, name) {
   document.getElementById('confMsg').innerHTML = `Delete <b>"${name}"</b>?`;
   document.getElementById('confDelBtn').onclick = async () => {
     try {
-      if (type === 'product')  await Products.delete(id);
+      if (type === 'product') {
+        await Products.delete(id);
+        const nextOrder = _featuredOrder.filter(x => x !== String(id));
+        if (nextOrder.length !== _featuredOrder.length) {
+          _featuredOrder = nextOrder;
+          await persistFeaturedOrder(true);
+        }
+      }
       if (type === 'category') await Categories.delete(id);
       if (type === 'order')    await Orders.delete(id);
       if (type === 'coupon')   await Coupons.delete(id);

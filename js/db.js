@@ -67,6 +67,35 @@ function cacheClear() {
   ['cc_products_v5', 'cc_categories_v3', 'cc_settings_v3', 'cc_products', 'cc_categories', 'cc_settings', 'cc_products_ts'].forEach(k => { try { localStorage.removeItem(k); } catch(e) {} });
 }
 
+function parseFeaturedOrder(raw) {
+  try {
+    const arr = Array.isArray(raw) ? raw : (raw ? JSON.parse(raw) : []);
+    return Array.isArray(arr) ? arr.map(id => String(id).trim()).filter(Boolean) : [];
+  } catch(e) {
+    return [];
+  }
+}
+
+function sortFeaturedProducts(prods, orderRaw) {
+  const featured = (prods || []).filter(p => p && p.is_featured);
+  const orderIds = parseFeaturedOrder(orderRaw);
+  if (!orderIds.length) return featured;
+
+  const rank = new Map();
+  orderIds.forEach((id, idx) => {
+    if (!rank.has(id)) rank.set(id, idx);
+  });
+
+  return featured
+    .map((p, origIdx) => ({
+      p,
+      origIdx,
+      pos: rank.has(String(p.id)) ? rank.get(String(p.id)) : Number.MAX_SAFE_INTEGER
+    }))
+    .sort((a, b) => (a.pos - b.pos) || (a.origIdx - b.origIdx))
+    .map(x => x.p);
+}
+
 // ── Products API ──────────────────────────────────────────────
 const Products = {
   async getAll() {
@@ -78,7 +107,13 @@ const Products = {
     if (d && d.length > 0) cacheSet('cc_products_v5', d); try { localStorage.setItem('cc_products_ts', new Date().getTime().toString()); } catch(e){} 
     return d || [];
   },
-  async getFeatured()  { return (await this.getAll()).filter(p => p.is_featured); },
+  async getFeatured() {
+    const [all, orderRaw] = await Promise.all([
+      this.getAll(),
+      SiteSettings.get('featured_order').catch(() => '')
+    ]);
+    return sortFeaturedProducts(all, orderRaw);
+  },
   async create(p)      { cacheClear(); return dbFetch('products',              { method: 'POST',  body: JSON.stringify(p) }); },
   async update(id, u)  { cacheClear(); return dbFetch(`products?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(u) }); },
   async delete(id)     { cacheClear(); return dbFetch(`products?id=eq.${id}`, { method: 'DELETE' }); }
