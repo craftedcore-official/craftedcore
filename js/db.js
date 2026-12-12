@@ -145,6 +145,7 @@ const Orders = {
     if (!o.created_at) o.created_at = new Date().toISOString();
     return dbFetch('orders', { method: 'POST', body: JSON.stringify(o) });
   },
+  async update(id, u) { return dbFetch(`orders?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(u) }); },
   async updateStatus(id, status) { return dbFetch(`orders?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }); },
   async delete(id)    { return dbFetch(`orders?id=eq.${id}`, { method: 'DELETE' }); },
   async hasPhoneUsedCoupon(phone, code) {

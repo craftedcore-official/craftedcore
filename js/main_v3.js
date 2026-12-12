@@ -703,12 +703,82 @@ function getDeliveryInfo(pincode) {
   return DEFAULT_DELIVERY;
 }
 
-// Store current draft order info
+// Store current draft order info & visitor lead profile
+const CC_DRAFT_ID_KEY = 'cc_active_draft_order_id';
+const CC_CHECKOUT_FORM_KEY = 'cc_checkout_form';
+const CC_VISITOR_NAME_KEY = 'cc_visitor_name';
+const CC_VISITOR_PHONE_KEY = 'cc_visitor_phone';
+
+function normalizePhone10(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return /^\d{10}$/.test(d) ? d : '';
+}
+
+function getVisitorProfile() {
+  try {
+    return {
+      name: (localStorage.getItem(CC_VISITOR_NAME_KEY) || '').trim(),
+      phone: normalizePhone10(localStorage.getItem(CC_VISITOR_PHONE_KEY) || '')
+    };
+  } catch (e) {
+    return { name: '', phone: '' };
+  }
+}
+
+function saveVisitorProfile(name, phone) {
+  try {
+    const cleanPhone = normalizePhone10(phone);
+    if (cleanPhone) localStorage.setItem(CC_VISITOR_PHONE_KEY, cleanPhone);
+    if (name && String(name).trim()) localStorage.setItem(CC_VISITOR_NAME_KEY, String(name).trim());
+  } catch (e) {}
+}
+
+function getActiveDraftOrderId() {
+  if (currentDraftOrderId && currentDraftOrderId !== 'NEW') return currentDraftOrderId;
+  try {
+    const stored = sessionStorage.getItem(CC_DRAFT_ID_KEY);
+    if (stored && stored !== 'NEW') {
+      const parsed = /^\d+$/.test(stored) ? parseInt(stored, 10) : stored;
+      currentDraftOrderId = parsed;
+      return parsed;
+    }
+  } catch (e) {}
+  return null;
+}
+
+function setActiveDraftOrderId(id) {
+  currentDraftOrderId = (id && id !== 'NEW') ? id : null;
+  try {
+    if (currentDraftOrderId) sessionStorage.setItem(CC_DRAFT_ID_KEY, String(currentDraftOrderId));
+    else sessionStorage.removeItem(CC_DRAFT_ID_KEY);
+  } catch (e) {}
+}
+
+function getSessionSourceSummary() {
+  try {
+    const raw = sessionStorage.getItem('cc_session_attr');
+    if (!raw) return '';
+    const attr = JSON.parse(raw);
+    const bits = [];
+    if (attr.source) bits.push(attr.source);
+    if (attr.utm_campaign) bits.push(`campaign: ${attr.utm_campaign}`);
+    else if (attr.source_detail && attr.source_detail !== attr.source) bits.push(attr.source_detail);
+    return bits.join(' / ');
+  } catch (e) {
+    return '';
+  }
+}
+
 let currentDraftOrderId = null;
 let currentDraftWaMsg = '';
 let currentDraftDelivery = null;
 let currentDraftCouponInfo = null;
 let currentDraftPixelData = null;
+let _draftSaveTimer = null;
+let _draftSaveQueue = Promise.resolve();
+let _lastDraftSignature = '';
 
 // ===== Shopping Cart Logic =====
 let shoppingCart = JSON.parse(localStorage.getItem('cc_cart')) || [];
@@ -1548,9 +1618,9 @@ function injectCartUI() {
   </div>
 
   <!-- Checkout Modal -->
-  <div class="modal-bd" id="frontOrderModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center; padding:1rem; overflow-y:auto;">
+  <div class="modal-bd" id="frontOrderModal" onclick="if(event.target===this) closeFrontOrderModal()" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center; padding:1rem; overflow-y:auto;">
     <div class="modal cc-checkout-modal" style="background:var(--bg-secondary); border:1px solid rgba(212,175,55,0.3); border-radius:12px; width:100%; max-width:600px; padding:2rem; position:relative; box-shadow:0 15px 50px rgba(0,0,0,0.7); margin:auto;">
-      <button onclick="document.getElementById('frontOrderModal').style.display='none'" aria-label="Close" style="position:absolute; top:0.85rem; right:0.9rem; width:40px; height:40px; display:flex; align-items:center; justify-content:center; background:none; border:none; color:#aaa; font-size:1.8rem; cursor:pointer; transition:color 0.2s;" onmouseover="this.style.color='white'" onmouseout="this.style.color='#aaa'">&times;</button>
+      <button onclick="closeFrontOrderModal()" aria-label="Close" style="position:absolute; top:0.85rem; right:0.9rem; width:40px; height:40px; display:flex; align-items:center; justify-content:center; background:none; border:none; color:#aaa; font-size:1.8rem; cursor:pointer; transition:color 0.2s;" onmouseover="this.style.color='white'" onmouseout="this.style.color='#aaa'">&times;</button>
       <h2 style="margin-bottom:1.25rem; color:var(--gold); font-size:1.45rem; text-align:center; font-weight:600;">Checkout Details</h2>
       
       <div class="cc-checkout-grid">
@@ -1657,6 +1727,33 @@ function injectCartUI() {
       <!-- Confirm after payment -->
       <p style="font-size:0.85rem; color:#aaa; margin-bottom:1rem;">After payment, click below to confirm order & send screenshot on WhatsApp:</p>
       <button id="upiWaSendBtn" onclick="confirmOrderViaWhatsApp()" class="btn btn-whatsapp" style="width:100%; justify-content:center; padding:0.9rem; font-size:1rem; font-weight:bold; border-radius:8px; border:none; cursor:pointer;">📸 Send Screenshot on WhatsApp</button>
+    </div>
+  </div>
+
+  <!-- WhatsApp Lead / Contact Capture Modal -->
+  <div class="modal-bd" id="waLeadModal" onclick="if(event.target===this) closeWaLeadModal()" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:10001; align-items:center; justify-content:center; padding:1rem; overflow-y:auto;">
+    <div class="modal cc-checkout-modal" style="background:var(--bg-secondary); border:1px solid rgba(37,211,102,0.35); border-radius:14px; width:100%; max-width:440px; padding:1.75rem; position:relative; box-shadow:0 18px 55px rgba(0,0,0,0.78); margin:auto;">
+      <button onclick="closeWaLeadModal()" aria-label="Close" style="position:absolute; top:0.75rem; right:0.85rem; width:38px; height:38px; display:flex; align-items:center; justify-content:center; background:none; border:none; color:#aaa; font-size:1.7rem; cursor:pointer;" onmouseover="this.style.color='white'" onmouseout="this.style.color='#aaa'">&times;</button>
+      <div style="text-align:center; margin-bottom:1.1rem;">
+        <div style="font-size:1.7rem; margin-bottom:0.2rem;">💬</div>
+        <h2 style="color:#25D366; font-size:1.3rem; font-weight:700; margin:0 0 0.3rem;">Chat on WhatsApp</h2>
+        <p id="waLeadSubtitle" style="color:var(--text2); font-size:0.84rem; margin:0;">Enter your WhatsApp number so our team can assist &amp; reply to you fast.</p>
+      </div>
+      <div id="waLeadContextChip" style="display:none; background:rgba(212,175,55,0.08); border:1px solid rgba(212,175,55,0.28); color:var(--gold); font-size:0.82rem; font-weight:600; padding:0.45rem 0.75rem; border-radius:8px; margin-bottom:0.95rem; text-align:center;"></div>
+      <div style="margin-bottom:0.85rem;">
+        <label style="display:block; font-size:0.84rem; margin-bottom:0.35rem; color:#ccc;">Your Name</label>
+        <input type="text" id="waLeadName" autocomplete="name" placeholder="e.g. Rahul Sharma" style="width:100%; padding:0.78rem; background:rgba(0,0,0,0.42); border:1px solid #444; border-radius:8px; color:white; font-size:1rem; outline:none;" onfocus="this.style.borderColor='#25D366'" onblur="this.style.borderColor='#444'" />
+      </div>
+      <div style="margin-bottom:0.85rem;">
+        <label style="display:block; font-size:0.84rem; margin-bottom:0.35rem; color:#ccc;">Your WhatsApp Number *</label>
+        <input type="tel" id="waLeadPhone" inputmode="tel" autocomplete="tel" placeholder="10-digit WhatsApp number" style="width:100%; padding:0.78rem; background:rgba(0,0,0,0.42); border:1px solid #444; border-radius:8px; color:white; font-size:1rem; outline:none;" onfocus="this.style.borderColor='#25D366'" onblur="this.style.borderColor='#444'" onkeydown="if(event.key==='Enter') submitWaLeadModal()" />
+      </div>
+      <div style="margin-bottom:1.05rem;">
+        <label style="display:block; font-size:0.84rem; margin-bottom:0.35rem; color:#ccc;">Message / Requirement (Optional)</label>
+        <textarea id="waLeadMsg" placeholder="e.g. Custom design details, size, quantity, or question..." style="width:100%; padding:0.75rem; background:rgba(0,0,0,0.42); border:1px solid #444; border-radius:8px; color:white; font-size:0.95rem; min-height:66px; resize:vertical; outline:none;" onfocus="this.style.borderColor='#25D366'" onblur="this.style.borderColor='#444'"></textarea>
+      </div>
+      <div id="waLeadError" style="color:#ff5c5c; font-size:0.85rem; margin-bottom:0.85rem; text-align:center; display:none; font-weight:600;"></div>
+      <button type="button" id="waLeadSubmitBtn" onclick="submitWaLeadModal()" class="btn btn-whatsapp" style="width:100%; justify-content:center; padding:0.9rem; font-size:1rem; font-weight:700; border-radius:8px; border:none; cursor:pointer;">💬 Continue to WhatsApp</button>
     </div>
   </div>
   `;
@@ -1780,6 +1877,164 @@ function updateDeliveryPreview() {
   preview.style.display = 'block';
 }
 
+function persistCheckoutFormSession() {
+  try {
+    const data = {
+      name: (document.getElementById('foName')?.value || '').trim(),
+      phone: (document.getElementById('foPhone')?.value || '').trim(),
+      email: (document.getElementById('foEmail')?.value || '').trim(),
+      address: (document.getElementById('foAddress')?.value || '').trim(),
+      pincode: (document.getElementById('foPincode')?.value || '').trim(),
+      notes: (document.getElementById('foNotes')?.value || '').trim()
+    };
+    sessionStorage.setItem(CC_CHECKOUT_FORM_KEY, JSON.stringify(data));
+  } catch (e) {}
+}
+
+function buildCheckoutDraftState() {
+  if (!shoppingCart || shoppingCart.length === 0) return null;
+  const name = (document.getElementById('foName')?.value || '').trim();
+  const rawPhone = (document.getElementById('foPhone')?.value || '').trim();
+  const cleanPhone = normalizePhone10(rawPhone);
+  const phoneDigits = rawPhone.replace(/\D/g, '');
+  const email = (document.getElementById('foEmail')?.value || '').trim();
+  const address = (document.getElementById('foAddress')?.value || '').trim();
+  const pincode = (document.getElementById('foPincode')?.value || '').trim();
+  const notes = (document.getElementById('foNotes')?.value || '').trim();
+
+  // Save draft automatically once customer shares a valid phone OR starts entering delivery address
+  const hasPhone = cleanPhone.length === 10;
+  const hasAddressProgress = address.length >= 6 && (name.length >= 2 || phoneDigits.length >= 6);
+  if (!hasPhone && !hasAddressProgress) return null;
+
+  const itemsTotal = shoppingCart.reduce((sum, item) => sum + ((parseFloat(item.price) || 0) * (item.qty || 1)), 0);
+  let discountAmount = 0;
+  let couponLabel = '';
+  if (window._appliedCoupon && itemsTotal > 0) {
+    discountAmount = Math.round(itemsTotal * ((window._appliedCoupon.discount_percent || 0) / 100));
+    couponLabel = `${window._appliedCoupon.code} (${window._appliedCoupon.discount_percent}% OFF, Saved ₹${discountAmount})`;
+  }
+  const hasValidPin = /^\d{6}$/.test(pincode);
+  const deliveryInfo = hasValidPin ? (getDeliveryInfo(pincode) || DEFAULT_DELIVERY) : null;
+  const isFreeDelivery = itemsTotal >= FREE_DELIVERY_THRESHOLD;
+  const actualDeliveryCharge = deliveryInfo ? (isFreeDelivery ? 0 : deliveryInfo.charge) : 0;
+  const grandTotal = Math.max(0, itemsTotal - discountAmount) + actualDeliveryCharge;
+  const combinedProductName = shoppingCart.map(item => `${item.name} (x${item.qty || 1})`).join(', ');
+
+  const now = new Date();
+  const dateFormatted = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const timeFormatted = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+  const orderDateTimeStr = `${dateFormatted}, ${timeFormatted}`;
+
+  const deliveryNote = deliveryInfo
+    ? (isFreeDelivery ? `FREE (₹0 - Promo over ₹${FREE_DELIVERY_THRESHOLD}, Saved ₹${deliveryInfo.charge})` : `₹${deliveryInfo.charge}`)
+    : 'Pending pincode';
+  const sourceStr = getSessionSourceSummary();
+  const lines = [
+    `Order Date & Time: ${orderDateTimeStr}`,
+    `Email: ${email || '—'}`,
+    `Pincode: ${pincode || '—'}`,
+    `Address: ${address || '—'}`,
+    `Delivery Zone: ${deliveryInfo ? deliveryInfo.label : 'Pending pincode'}`,
+    `Delivery Charge: ${deliveryNote}`,
+    deliveryInfo ? `Estimated: ${deliveryInfo.days} days` : ''
+  ];
+  if (sourceStr) lines.push(`Source: ${sourceStr}`);
+  if (couponLabel) lines.push(`Coupon Applied: ${couponLabel}`);
+  if (notes) lines.push(`Notes: ${notes}`);
+
+  const storedPhone = cleanPhone || phoneDigits;
+  saveVisitorProfile(name, cleanPhone);
+
+  const signature = JSON.stringify([name, storedPhone, email, address, pincode, notes, combinedProductName, grandTotal, couponLabel]);
+  return {
+    signature,
+    payload: {
+      customer_name: name || (storedPhone ? `Guest (${storedPhone})` : 'Checkout Visitor'),
+      customer_phone: storedPhone,
+      product_name: combinedProductName,
+      amount: grandTotal,
+      status: 'draft',
+      notes: lines.filter(Boolean).join('\n')
+    }
+  };
+}
+
+async function upsertOrderDraftRow(payload) {
+  if (typeof Orders === 'undefined') return null;
+  const existingId = getActiveDraftOrderId();
+  if (existingId && typeof Orders.update === 'function') {
+    try {
+      const updated = await Orders.update(existingId, payload);
+      if (Array.isArray(updated) && updated.length > 0) {
+        return updated[0].id || existingId;
+      }
+      setActiveDraftOrderId(null);
+    } catch (e) {}
+  }
+  try {
+    const created = await Orders.create({ ...payload, created_at: new Date().toISOString() });
+    const newId = (created && created.length > 0) ? created[0].id : null;
+    if (newId) setActiveDraftOrderId(newId);
+    return newId;
+  } catch (e) {
+    return null;
+  }
+}
+
+function flushCheckoutDraft(force = false) {
+  if (_draftSaveTimer) {
+    clearTimeout(_draftSaveTimer);
+    _draftSaveTimer = null;
+  }
+  persistCheckoutFormSession();
+  const built = buildCheckoutDraftState();
+  if (!built) return _draftSaveQueue;
+  if (!force && built.signature === _lastDraftSignature && getActiveDraftOrderId()) {
+    return _draftSaveQueue;
+  }
+  _draftSaveQueue = _draftSaveQueue.then(async () => {
+    const latest = buildCheckoutDraftState();
+    if (!latest) return;
+    if (!force && latest.signature === _lastDraftSignature && getActiveDraftOrderId()) return;
+    const savedId = await upsertOrderDraftRow(latest.payload);
+    if (savedId) _lastDraftSignature = latest.signature;
+  }).catch(() => {});
+  return _draftSaveQueue;
+}
+
+function scheduleAutoDraftSave() {
+  persistCheckoutFormSession();
+  if (_draftSaveTimer) clearTimeout(_draftSaveTimer);
+  _draftSaveTimer = setTimeout(() => {
+    flushCheckoutDraft(false);
+  }, 850);
+}
+
+function bindCheckoutAutoDraft() {
+  const ids = ['foName', 'foPhone', 'foEmail', 'foAddress', 'foPincode', 'foNotes'];
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.draftBound === '1') return;
+    el.dataset.draftBound = '1';
+    el.addEventListener('input', scheduleAutoDraftSave);
+    el.addEventListener('blur', () => flushCheckoutDraft(false));
+  });
+  if (!window._ccDraftUnloadBound) {
+    window._ccDraftUnloadBound = true;
+    window.addEventListener('pagehide', () => {
+      const m = document.getElementById('frontOrderModal');
+      if (m && m.style.display !== 'none') flushCheckoutDraft(false);
+    });
+  }
+}
+
+function closeFrontOrderModal() {
+  flushCheckoutDraft(false);
+  const m = document.getElementById('frontOrderModal');
+  if (m) m.style.display = 'none';
+}
+
 function openCheckoutFromCart() {
   if (shoppingCart.length === 0) return;
   const checkoutValue = shoppingCart.reduce((sum, item) => sum + ((parseFloat(item.price) || 0) * (item.qty || 1)), 0);
@@ -1793,13 +2048,18 @@ function openCheckoutFromCart() {
     currency: 'INR'
   });
   toggleCartDrawer(false);
+  getActiveDraftOrderId();
+
+  let savedForm = {};
+  try { savedForm = JSON.parse(sessionStorage.getItem(CC_CHECKOUT_FORM_KEY) || '{}') || {}; } catch (e) { savedForm = {}; }
+  const profile = getVisitorProfile();
   
-  document.getElementById('foName').value = '';
-  document.getElementById('foPhone').value = '';
-  document.getElementById('foEmail').value = '';
-  document.getElementById('foAddress').value = '';
-  document.getElementById('foPincode').value = '';
-  document.getElementById('foNotes').value = '';
+  document.getElementById('foName').value = savedForm.name || profile.name || '';
+  document.getElementById('foPhone').value = savedForm.phone || profile.phone || '';
+  document.getElementById('foEmail').value = savedForm.email || '';
+  document.getElementById('foAddress').value = savedForm.address || '';
+  document.getElementById('foPincode').value = savedForm.pincode || '';
+  document.getElementById('foNotes').value = savedForm.notes || '';
   document.getElementById('foError').style.display = 'none';
 
   const foInput = document.getElementById('foCouponInput');
@@ -1820,13 +2080,15 @@ function openCheckoutFromCart() {
   m.style.display = 'flex';
   m.style.opacity = '0';
   setTimeout(() => { m.style.transition='opacity 0.2s'; m.style.opacity='1'; }, 10);
+  bindCheckoutAutoDraft();
   renderCheckoutPromoChip();
   if (typeof updateDeliveryPreview === 'function') updateDeliveryPreview();
 }
 
 async function submitCartCheckout() {
   const name = document.getElementById('foName').value.trim();
-  const phone = document.getElementById('foPhone').value.trim();
+  const rawPhone = document.getElementById('foPhone').value.trim();
+  const phone = normalizePhone10(rawPhone);
   const email = document.getElementById('foEmail').value.trim();
   const address = document.getElementById('foAddress').value.trim();
   const pincode = document.getElementById('foPincode').value.trim();
@@ -1836,17 +2098,20 @@ async function submitCartCheckout() {
   
   err.style.display = 'none';
   
-  if (!name || !phone || !email || !address || !pincode) {
+  if (!name || !rawPhone || !email || !address || !pincode) {
     err.textContent = 'Please fill in all required fields.';
     err.style.display = 'block';
     return;
   }
   
-  if (!/^\d{10}$/.test(phone.replace(/\D/g, ''))) {
+  if (!phone) {
     err.textContent = 'Please enter a valid 10-digit WhatsApp number.';
     err.style.display = 'block';
     return;
   }
+
+  saveVisitorProfile(name, phone);
+  persistCheckoutFormSession();
   
   if (!/^\d{6}$/.test(pincode)) {
     err.textContent = 'Please enter a valid 6-digit pincode.';
@@ -1915,22 +2180,32 @@ async function submitCartCheckout() {
 
   let couponNote = couponInfo ? `\nCoupon Applied: ${couponInfo.code} (${couponInfo.discount_percent}% OFF, Saved ₹${discountAmount})` : '';
   let deliveryNote = isFreeDelivery ? `FREE (₹0 - Promo over ₹${FREE_DELIVERY_THRESHOLD}, Saved ₹${deliveryInfo.charge})` : `₹${deliveryInfo.charge}`;
-  const dbNotes = `Order Date & Time: ${orderDateTimeStr}\nEmail: ${email}\nPincode: ${pincode}\nAddress: ${address}\nDelivery Zone: ${deliveryInfo.label}\nDelivery Charge: ${deliveryNote}\nEstimated: ${deliveryInfo.days} days${couponNote}\nNotes: ${notes}`;
+  const sourceStr = getSessionSourceSummary();
+  const sourceNote = sourceStr ? `\nSource: ${sourceStr}` : '';
+  const dbNotes = `Order Date & Time: ${orderDateTimeStr}\nEmail: ${email}\nPincode: ${pincode}\nAddress: ${address}\nDelivery Zone: ${deliveryInfo.label}\nDelivery Charge: ${deliveryNote}\nEstimated: ${deliveryInfo.days} days${sourceNote}${couponNote}\nNotes: ${notes}`;
   
   try {
-    // Save order as DRAFT — will become 'pending' only after WhatsApp confirmation
-    const res = await Orders.create({
+    // Wait for any in-flight auto-draft save so we update the same row rather than creating a duplicate
+    if (_draftSaveTimer) {
+      clearTimeout(_draftSaveTimer);
+      _draftSaveTimer = null;
+    }
+    try { await _draftSaveQueue; } catch (e) {}
+
+    const draftPayload = {
       customer_name: name,
       customer_phone: phone,
       product_name: combinedProductName,
       amount: grandTotal,
       status: 'draft',
-      notes: dbNotes,
-      created_at: orderDateObj.toISOString()
-    });
-    
-    const orderId = (res && res.length > 0) ? res[0].id : 'NEW';
-    currentDraftOrderId = orderId;
+      notes: dbNotes
+    };
+
+    // Save/Update order as DRAFT — will become 'pending' only after WhatsApp confirmation
+    const savedId = await upsertOrderDraftRow(draftPayload);
+    const orderId = savedId || 'NEW';
+    setActiveDraftOrderId(orderId);
+    _lastDraftSignature = '';
     currentDraftDelivery = deliveryInfo;
     currentDraftCouponInfo = couponInfo ? { id: couponInfo.id, code: couponInfo.code } : null;
     
@@ -2053,10 +2328,11 @@ function closeUpiModal() {
 window.confirmOrderWhatsApp = confirmOrderViaWhatsApp;
 async function confirmOrderViaWhatsApp() {
   const targetUrl = currentDraftWaMsg;
+  const orderIdToConfirm = getActiveDraftOrderId();
   try {
     // Update order status from 'draft' to 'pending' in background
-    if (currentDraftOrderId && currentDraftOrderId !== 'NEW') {
-      Orders.updateStatus(currentDraftOrderId, 'pending').catch(e => console.log('Could not update order status:', e));
+    if (orderIdToConfirm && orderIdToConfirm !== 'NEW') {
+      Orders.updateStatus(orderIdToConfirm, 'pending').catch(e => console.log('Could not update order status:', e));
     }
     if (currentDraftCouponInfo) {
       await markCouponAsUsed(currentDraftCouponInfo.id, currentDraftCouponInfo.code);
@@ -2067,15 +2343,16 @@ async function confirmOrderViaWhatsApp() {
   }
   
   if (currentDraftPixelData) {
-    const purchaseOpts = (currentDraftOrderId && currentDraftOrderId !== 'NEW')
-      ? { eventID: 'cc_order_' + currentDraftOrderId }
+    const purchaseOpts = (orderIdToConfirm && orderIdToConfirm !== 'NEW')
+      ? { eventID: 'cc_order_' + orderIdToConfirm }
       : undefined;
     window.ccTrackPixel('Purchase', currentDraftPixelData, purchaseOpts);
   }
 
-  // Clear cart now that order is confirmed
+  // Clear cart & active draft session now that order is confirmed
   shoppingCart = [];
   saveCart();
+  try { sessionStorage.removeItem(CC_CHECKOUT_FORM_KEY); } catch (e) {}
   
   // Close payment modal and open WhatsApp
   closeUpiModal();
@@ -2087,48 +2364,272 @@ async function confirmOrderViaWhatsApp() {
   }
   
   // Reset draft state
-  currentDraftOrderId = null;
+  setActiveDraftOrderId(null);
+  _lastDraftSignature = '';
   currentDraftWaMsg = '';
   currentDraftDelivery = null;
   currentDraftCouponInfo = null;
   currentDraftPixelData = null;
 }
 
-// ===== Intercept Static WhatsApp Order Clicks to add Image URL & Format =====
+// ===== WhatsApp / Contact Lead Capture =====
+let _pendingWaAction = null;
+
+function extractWaTextFromHref(href) {
+  try {
+    const u = new URL(href, window.location.origin);
+    return u.searchParams.get('text') || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function appendLeadDetailsToWaUrl(href, name, phone, message) {
+  try {
+    const u = new URL(href, window.location.origin);
+    let txt = u.searchParams.get('text') || 'Hi CraftedCore!';
+    const extras = [];
+    if (message && !txt.includes(message)) extras.push(`Requirement: ${message}`);
+    if (name) extras.push(`Name: ${name}`);
+    if (phone) extras.push(`My WhatsApp: ${phone}`);
+    if (extras.length > 0) txt += `\n\n${extras.join('\n')}`;
+    if (u.hostname.includes('wa.me')) {
+      const targetPhone = u.pathname.replace(/\D/g, '') || '918320979383';
+      return `https://api.whatsapp.com/send?phone=${targetPhone}&text=${encodeURIComponent(txt)}`;
+    }
+    u.searchParams.set('text', txt);
+    return u.toString();
+  } catch (e) {
+    return href;
+  }
+}
+
+async function saveWhatsAppLeadToOrders({ name, phone, label, message, targetUrl }) {
+  const cleanPhone = normalizePhone10(phone) || String(phone || '').replace(/\D/g, '');
+  if (!cleanPhone || typeof Orders === 'undefined') return null;
+
+  saveVisitorProfile(name, cleanPhone);
+  const now = new Date();
+  const dateTimeStr = `${now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}, ${now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}`;
+  const sourceStr = getSessionSourceSummary();
+  const cleanMsg = String(message || '').trim().slice(0, 400);
+  const pagePath = window.location.pathname || '/';
+  const notesLines = [
+    `Inquiry Type: WhatsApp / Contact`,
+    `Order Date & Time: ${dateTimeStr}`,
+    sourceStr ? `Source: ${sourceStr}` : '',
+    `Page: ${pagePath}`,
+    `Button: ${label || 'WhatsApp'}`,
+    cleanMsg ? `Message: ${cleanMsg}` : '',
+    targetUrl ? `Link Target: ${targetUrl.slice(0, 120)}` : ''
+  ].filter(Boolean);
+
+  try {
+    const res = await Orders.create({
+      customer_name: (name && name.trim()) ? name.trim() : `WhatsApp Lead (${cleanPhone})`,
+      customer_phone: cleanPhone,
+      product_name: `💬 WhatsApp: ${label || 'Contact Inquiry'}`,
+      amount: 0,
+      status: 'draft',
+      notes: notesLines.join('\n'),
+      created_at: now.toISOString()
+    });
+    return (res && res.length > 0) ? res[0].id : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function launchWaTarget(action) {
+  if (!action || !action.targetUrl) return;
+  if (action.useQrModal) {
+    openQR(action.targetUrl, true);
+  } else {
+    const w = window.open(action.targetUrl, '_blank');
+    if (!w || w.closed || typeof w.closed === 'undefined') {
+      window.location.href = action.targetUrl;
+    }
+  }
+}
+
+function openWaLeadModal(action) {
+  _pendingWaAction = action;
+  const modal = document.getElementById('waLeadModal');
+  if (!modal) {
+    window.ccTrackPixel('Contact', { content_name: action.contactLabel || 'WhatsApp' });
+    launchWaTarget(action);
+    return;
+  }
+  const profile = getVisitorProfile();
+  const chip = document.getElementById('waLeadContextChip');
+  const nameInput = document.getElementById('waLeadName');
+  const phoneInput = document.getElementById('waLeadPhone');
+  const msgInput = document.getElementById('waLeadMsg');
+  const errEl = document.getElementById('waLeadError');
+
+  if (chip) {
+    if (action.contactLabel) {
+      chip.textContent = `📌 ${action.contactLabel}`;
+      chip.style.display = 'block';
+    } else {
+      chip.style.display = 'none';
+    }
+  }
+  if (nameInput) nameInput.value = profile.name || '';
+  if (phoneInput) phoneInput.value = profile.phone || '';
+  if (msgInput) msgInput.value = '';
+  if (errEl) errEl.style.display = 'none';
+
+  modal.style.display = 'flex';
+  modal.style.opacity = '0';
+  setTimeout(() => {
+    modal.style.transition = 'opacity 0.2s';
+    modal.style.opacity = '1';
+    if (phoneInput) phoneInput.focus();
+  }, 10);
+}
+
+function closeWaLeadModal() {
+  const modal = document.getElementById('waLeadModal');
+  if (modal) modal.style.display = 'none';
+  _pendingWaAction = null;
+}
+
+async function submitWaLeadModal() {
+  const action = _pendingWaAction;
+  if (!action) {
+    closeWaLeadModal();
+    return;
+  }
+  const name = (document.getElementById('waLeadName')?.value || '').trim();
+  const rawPhone = (document.getElementById('waLeadPhone')?.value || '').trim();
+  const phone = normalizePhone10(rawPhone);
+  const message = (document.getElementById('waLeadMsg')?.value || '').trim();
+  const errEl = document.getElementById('waLeadError');
+  const btn = document.getElementById('waLeadSubmitBtn');
+
+  if (errEl) errEl.style.display = 'none';
+  if (!phone) {
+    if (errEl) {
+      errEl.textContent = 'Please enter a valid 10-digit WhatsApp number.';
+      errEl.style.display = 'block';
+    }
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Opening WhatsApp...';
+  }
+
+  const finalUrl = appendLeadDetailsToWaUrl(action.targetUrl, name, phone, message);
+  const leadMsg = message || action.defaultMessage || '';
+
+  // Wait briefly (max 450ms) so DB insert finishes cleanly before redirect/tab switch
+  try {
+    await Promise.race([
+      saveWhatsAppLeadToOrders({
+        name,
+        phone,
+        label: action.contactLabel,
+        message: leadMsg,
+        targetUrl: finalUrl
+      }),
+      new Promise(resolve => setTimeout(resolve, 450))
+    ]);
+  } catch (e) {}
+
+  window.ccTrackPixel('Contact', { content_name: action.contactLabel || 'WhatsApp' });
+
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = '💬 Continue to WhatsApp';
+  }
+
+  closeWaLeadModal();
+  launchWaTarget({ ...action, targetUrl: finalUrl });
+}
+
+// ===== Intercept Static WhatsApp Order Clicks to add Image URL, Capture Number & Track =====
 document.addEventListener('click', (e) => {
   const waBtn = e.target.closest('a[href*="wa.me"], a[href*="api.whatsapp.com"]');
-  if (waBtn) {
-    const card = waBtn.closest('.product-card');
-    const qoTitleEl = waBtn.querySelector('.qo-title');
-    const contactLabel = (qoTitleEl && qoTitleEl.textContent.trim()) || waBtn.getAttribute('title') || waBtn.textContent.trim().slice(0, 60) || 'WhatsApp';
-    window.ccTrackPixel('Contact', { content_name: contactLabel });
+  if (!waBtn) return;
 
-    if (card && waBtn.href.includes('wa.me')) {
-      e.preventDefault();
-      let hrefUrl;
-      try { hrefUrl = new URL(waBtn.href); } catch(err) { return window.open(waBtn.href, '_blank'); }
-      
-      let text = hrefUrl.searchParams.get('text') || '';
-      let img = card.querySelector('img');
-      let imgUrl = img ? img.src : '';
-      
-      if (imgUrl && !text.includes(imgUrl) && !text.includes('Product Image:')) {
-         text += `\n\n*Product Image:* ${imgUrl}`;
-      }
-      
-      let waNum = ((window._siteSettings || {}).whatsapp_number || '918320979383').toString().replace(/\D/g, '');
-      if (waNum.startsWith('0')) waNum = waNum.substring(1);
-      if (waNum.length === 10) waNum = '91' + waNum;
-      openQR(`https://api.whatsapp.com/send?phone=${waNum}&text=${encodeURIComponent(text)}`);
+  if (!waBtn.dataset.origHref) waBtn.dataset.origHref = waBtn.href;
+  const origHref = waBtn.dataset.origHref;
+
+  const card = waBtn.closest('.product-card');
+  const qoTitleEl = waBtn.querySelector('.qo-title');
+  const cardTitleEl = card ? (card.querySelector('.product-title') || card.querySelector('.product-name')) : null;
+  let contactLabel = (qoTitleEl && qoTitleEl.textContent.trim())
+    || (cardTitleEl && cardTitleEl.textContent.trim())
+    || waBtn.getAttribute('title')
+    || waBtn.textContent.trim().slice(0, 60)
+    || 'WhatsApp';
+  let targetUrl = origHref;
+  let useQrModal = false;
+  let defaultMessage = extractWaTextFromHref(origHref);
+
+  if (card && origHref.includes('wa.me')) {
+    let hrefUrl;
+    try { hrefUrl = new URL(origHref); } catch (err) { return; }
+
+    let text = hrefUrl.searchParams.get('text') || '';
+    const img = card.querySelector('img');
+    const imgUrl = img ? img.src : '';
+    if (imgUrl && !text.includes(imgUrl) && !text.includes('Product Image:')) {
+      text += `\n\n*Product Image:* ${imgUrl}`;
     }
+
+    let waNum = ((window._siteSettings || {}).whatsapp_number || '918320979383').toString().replace(/\D/g, '');
+    if (waNum.startsWith('0')) waNum = waNum.substring(1);
+    if (waNum.length === 10) waNum = '91' + waNum;
+    targetUrl = `https://api.whatsapp.com/send?phone=${waNum}&text=${encodeURIComponent(text)}`;
+    useQrModal = true;
+    defaultMessage = text;
+  }
+
+  const profile = getVisitorProfile();
+  if (!profile.phone) {
+    e.preventDefault();
+    openWaLeadModal({
+      targetUrl,
+      useQrModal,
+      contactLabel,
+      defaultMessage
+    });
+    return;
+  }
+
+  // Known returning visitor phone: log lead immediately & fire Contact once
+  window.ccTrackPixel('Contact', { content_name: contactLabel });
+  const enrichedUrl = appendLeadDetailsToWaUrl(targetUrl, profile.name, profile.phone, '');
+  saveWhatsAppLeadToOrders({
+    name: profile.name,
+    phone: profile.phone,
+    label: contactLabel,
+    message: defaultMessage,
+    targetUrl: enrichedUrl
+  });
+
+  if (useQrModal) {
+    e.preventDefault();
+    openQR(enrichedUrl, true);
+  } else if (waBtn.target !== '_blank') {
+    e.preventDefault();
+    setTimeout(() => { window.location.href = enrichedUrl; }, 180);
+  } else {
+    waBtn.href = enrichedUrl;
   }
 });
 
 // ===== QR Code Modal Logic (Legacy — kept for non-cart flows) =====
 let currentWaLink = '';
+let _qrContactAlreadyTracked = false;
 
-window.openQR = function(waLink) {
+window.openQR = function(waLink, contactAlreadyTracked = false) {
   currentWaLink = waLink;
+  _qrContactAlreadyTracked = !!contactAlreadyTracked;
   // For cart checkout, the UPI modal handles everything
   // This is only used for static WhatsApp order clicks now
   const modal = document.getElementById('qrModal');
@@ -2154,7 +2655,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (qrWaBtn) {
     qrWaBtn.onclick = () => {
       const link = currentWaLink;
-      window.ccTrackPixel('Contact', { content_name: 'QR WhatsApp Confirm' });
+      if (!_qrContactAlreadyTracked) {
+        window.ccTrackPixel('Contact', { content_name: 'QR WhatsApp Confirm' });
+      }
+      _qrContactAlreadyTracked = false;
       closeQR();
       if (link) {
         const w = window.open(link, '_blank');
