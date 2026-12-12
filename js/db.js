@@ -310,6 +310,30 @@ function resolveCategorySlugFromLocation() {
   return m ? decodeURIComponent(m[1]) : '';
 }
 
+function getProductOriginalPrice(p, activeSellPrice) {
+  if (!p) return null;
+  let orig = p.original_price;
+  if ((orig === undefined || orig === null || orig === '' || isNaN(parseFloat(orig))) && p.customizations) {
+    try {
+      const cust = typeof p.customizations === 'string' ? JSON.parse(p.customizations) : p.customizations;
+      if (cust && cust.original_price !== undefined && cust.original_price !== null && cust.original_price !== '') {
+        orig = cust.original_price;
+      }
+    } catch(e) {}
+  }
+  const numOrig = parseFloat(orig);
+  const sell = activeSellPrice !== undefined ? parseFloat(activeSellPrice) : parseFloat(p.price);
+  if (isNaN(numOrig) || numOrig <= 0 || isNaN(sell) || numOrig <= sell) return null;
+  return numOrig;
+}
+
+function getDiscountPercent(origPrice, sellPrice) {
+  const o = parseFloat(origPrice);
+  const s = parseFloat(sellPrice);
+  if (isNaN(o) || isNaN(s) || o <= s || o <= 0) return 0;
+  return Math.round(((o - s) / o) * 100);
+}
+
 // ── Product Card HTML Generator ───────────────────────────────
 function productCardHTML(p) {
   const safeName = (p.name || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
@@ -319,6 +343,11 @@ function productCardHTML(p) {
     const cust = p.customizations ? JSON.parse(p.customizations) : {};
     if (cust.tags) tags = cust.tags.toLowerCase();
   } catch(e) {}
+  const origPrice = getProductOriginalPrice(p);
+  const discPct = origPrice ? getDiscountPercent(origPrice, p.price) : 0;
+  const priceHtml = origPrice
+    ? `<div class="product-price">₹${p.price} <span class="original-price">₹${origPrice}</span>${discPct > 0 ? ` <span class="card-disc-tag">${discPct}% OFF</span>` : ''}</div>`
+    : `<div class="product-price"><span class="from">From </span>₹${p.price}</div>`;
   
   return `
   <div class="product-card" data-category="${p.category_slug || 'all'}" data-tags="${tags}" id="prod-${p.id}">
@@ -340,7 +369,7 @@ function productCardHTML(p) {
       <div class="product-name">${p.name}</div>
       <div class="product-desc">${p.description || ''}</div>
       <div class="product-footer">
-        <div class="product-price"><span class="from">From </span>₹${p.price}</div>
+        ${priceHtml}
         <a href="${pHref}" class="order-btn" style="text-decoration:none;">🛒 Add</a>
       </div>
     </div>

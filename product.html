@@ -23,7 +23,7 @@
   <link rel="icon" type="image/png" sizes="96x96" href="/images/favicon-96.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/images/favicon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/css/style.css?v=100" />
+  <link rel="stylesheet" href="/css/style.css?v=101" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <style>
@@ -186,10 +186,33 @@
     }
 
     .prod-price {
-      font-size: 1.8rem;
+      font-size: 1.9rem;
       font-weight: 800;
       margin-bottom: 1.5rem;
       color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      flex-wrap: wrap;
+    }
+
+    .prod-orig-price {
+      font-size: 1.15rem;
+      font-weight: 500;
+      color: var(--text2);
+      text-decoration: line-through;
+      opacity: 0.75;
+    }
+
+    .prod-disc-badge {
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      background: rgba(37, 211, 102, 0.14);
+      color: #25D366;
+      border: 1px solid rgba(37, 211, 102, 0.35);
+      letter-spacing: 0.3px;
     }
 
     .prod-desc {
@@ -736,8 +759,8 @@
   </div>
 
     <script src="/js/analytics.js?v=3" defer></script>
-<script src="/js/db.js?v=102"></script>
-  <script src="/js/main_v3.js?v=102"></script>
+<script src="/js/db.js?v=103"></script>
+  <script src="/js/main_v3.js?v=103"></script>
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
       const idStr = (typeof resolveProductIdFromLocation === 'function')
@@ -866,7 +889,19 @@
         }
       document.getElementById('pgName').textContent = p.name;
       document.getElementById('pgDesc').textContent = p.description || '';
-      document.getElementById('pgPrice').textContent = `₹${p.price}`;
+      window.pgOriginalPrice = (typeof getProductOriginalPrice === 'function') ? getProductOriginalPrice(p, p.price) : null;
+      window.renderPgPrice = function (sellTotal) {
+        const priceEl = document.getElementById('pgPrice');
+        if (!priceEl) return;
+        const orig = window.pgOriginalPrice;
+        if (orig && orig > sellTotal) {
+          const pct = (typeof getDiscountPercent === 'function') ? getDiscountPercent(orig, sellTotal) : Math.round(((orig - sellTotal) / orig) * 100);
+          priceEl.innerHTML = `<span>₹${sellTotal}</span><span class="prod-orig-price">₹${orig}</span>${pct > 0 ? `<span class="prod-disc-badge">${pct}% OFF</span>` : ''}`;
+        } else {
+          priceEl.textContent = `₹${sellTotal}`;
+        }
+      };
+      window.renderPgPrice(parseFloat(p.price) || 0);
       const pgDelPerk = document.getElementById('pgDeliveryPerksText');
       if (pgDelPerk) {
         const pVal = parseFloat(p.price) || 0;
@@ -1208,7 +1243,8 @@
       document.querySelectorAll('#pgCusts input:checked').forEach(cb => {
         total += parseFloat(cb.getAttribute('data-price')) || 0;
       });
-      document.getElementById('pgPrice').textContent = `₹${total}`;
+      if (typeof window.renderPgPrice === 'function') window.renderPgPrice(total);
+      else document.getElementById('pgPrice').textContent = `₹${total}`;
     };
 
     // Gallery Sliding & Swipe Logic

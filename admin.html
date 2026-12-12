@@ -1735,9 +1735,17 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
           </label>
         </div>
       </div>
+      <div class="fg"><label>Name *</label><input type="text" class="fctl" id="pName" placeholder="Custom Black Mug" /></div>
       <div class="fr2">
-        <div class="fg"><label>Name *</label><input type="text" class="fctl" id="pName" placeholder="Custom Black Mug" /></div>
-        <div class="fg"><label>Price (₹) *</label><input type="number" class="fctl" id="pPrice" placeholder="299" /></div>
+        <div class="fg">
+          <label>Discount / Selling Price (₹) *</label>
+          <input type="number" class="fctl" id="pPrice" placeholder="799" oninput="updateAdminDiscountPreview()" />
+        </div>
+        <div class="fg">
+          <label>Real / MRP Price (₹) <span style="font-weight:400;color:var(--text3);">(Optional)</span></label>
+          <input type="number" class="fctl" id="pOrigPrice" placeholder="1200 (Leave blank if no discount)" oninput="updateAdminDiscountPreview()" />
+          <div class="helper" id="pDiscPreview" style="color:var(--green);"></div>
+        </div>
       </div>
       <div class="fr2">
         <div class="fg"><label>SKU</label><input type="text" class="fctl" id="pSku" placeholder="MUG-BLK-001" /></div>
@@ -2181,7 +2189,7 @@ create policy "Public Analytics Live" on analytics_live for all using (true) wit
 <!-- Image Cropper -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 
-<script src="js/db.js?v=102"></script>
+<script src="js/db.js?v=103"></script>
 <script>
 // ─── AUTH ────────────────────────────────────────────────────
 function getAdmPass() { 
@@ -2696,10 +2704,12 @@ function renderProds(ps) {
   const rows = ps.map(p => {
     const fRank = p.is_featured ? featRankMap.get(String(p.id)) : null;
     const rankPill = fRank ? `<span class="feat-pos-pill" onclick="switchProdTab('featured')" title="Click to change featured position">#${fRank}</span>` : '';
+    const origP = (typeof getProductOriginalPrice === 'function') ? getProductOriginalPrice(p) : null;
+    const origHtml = origP ? ` <span style="text-decoration:line-through;color:var(--text3);font-size:.72rem;">₹${origP}</span>` : '';
     return `
     <tr>
       <td><img class="thumb" src="${p.image_url ? p.image_url.split(',')[0] : ''}" alt="" onerror="this.style.background='var(--bg4)';this.src=''" /></td>
-      <td><div class="prod-n">${p.name}</div><div class="prod-p">₹${p.price}${p.badge?` &nbsp;<span class="bdg bdg-cat">${p.badge}</span>`:''}</div></td>
+      <td><div class="prod-n">${p.name}</div><div class="prod-p">₹${p.price}${origHtml}${p.badge?` &nbsp;<span class="bdg bdg-cat">${p.badge}</span>`:''}</div></td>
       <td style="font-family:monospace;font-size:.8rem;color:var(--text2);">${p.sku||'—'}</td>
       <td><span class="bdg bdg-cat">${p.category_name||p.category_slug||'—'}</span></td>
       <td>
@@ -2794,7 +2804,10 @@ function renderFeaturedOrder() {
     const metaEl = document.createElement('div');
     metaEl.className = 'feat-meta';
     const priceSpan = document.createElement('span');
-    priceSpan.textContent = `₹${p.price}`;
+    const origFeatP = (typeof getProductOriginalPrice === 'function') ? getProductOriginalPrice(p) : null;
+    priceSpan.innerHTML = origFeatP
+      ? `₹${p.price} <span style="text-decoration:line-through;color:var(--text3);font-size:.7rem;">₹${origFeatP}</span>`
+      : `₹${p.price}`;
     metaEl.appendChild(priceSpan);
     if (p.category_name || p.category_slug) {
       const catSpan = document.createElement('span');
@@ -3017,11 +3030,41 @@ async function togFeat(id, val) {
   } catch(e) { toast('❌ Error', 'error'); }
 }
 
+function updateAdminDiscountPreview() {
+  const prevEl = document.getElementById('pDiscPreview');
+  if (!prevEl) return;
+  const sell = parseFloat(document.getElementById('pPrice')?.value || '');
+  const origRaw = (document.getElementById('pOrigPrice')?.value || '').trim();
+  const orig = parseFloat(origRaw);
+  if (!origRaw) {
+    prevEl.textContent = '';
+    return;
+  }
+  if (isNaN(orig) || orig <= 0) {
+    prevEl.style.color = 'var(--red)';
+    prevEl.textContent = '⚠️ Enter a valid Real / MRP amount';
+    return;
+  }
+  if (!isNaN(sell) && orig <= sell) {
+    prevEl.style.color = 'var(--red)';
+    prevEl.textContent = '⚠️ Real / MRP price must be greater than Selling Price';
+    return;
+  }
+  if (!isNaN(sell) && sell >= 0) {
+    const pct = Math.round(((orig - sell) / orig) * 100);
+    prevEl.style.color = 'var(--green)';
+    prevEl.textContent = `🏷️ Website preview: ₹${sell} (MRP ₹${orig} · ${pct}% OFF)`;
+  } else {
+    prevEl.textContent = '';
+  }
+}
+
 function openProdModal() {
-  ['pmId','pName','pPrice','pBadge','pDesc','pWA','pImgUrl','pColors','pCustOptions','pInputFields','pTags','pSeoFocusKw','pSeoTitle','pSeoDesc','pSeoKw','pSku'].forEach(id => {
+  ['pmId','pName','pPrice','pOrigPrice','pBadge','pDesc','pWA','pImgUrl','pColors','pCustOptions','pInputFields','pTags','pSeoFocusKw','pSeoTitle','pSeoDesc','pSeoKw','pSku'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
+  updateAdminDiscountPreview();
   const pCat = document.getElementById('pCat');
   if (pCat) pCat.value = '';
   const pFeat = document.getElementById('pFeat');
@@ -3080,6 +3123,13 @@ function editProd(id) {
   
   let cust = {};
   try { if (p.customizations) cust = JSON.parse(p.customizations); } catch(e){}
+
+  const origEl = document.getElementById('pOrigPrice');
+  if (origEl) {
+    const origVal = (cust.original_price !== undefined && cust.original_price !== null) ? cust.original_price : (p.original_price || '');
+    origEl.value = origVal;
+  }
+  updateAdminDiscountPreview();
   
   let oldOpts = [];
   if (cust.options) {
@@ -3116,9 +3166,15 @@ async function saveProd() {
   const name  = document.getElementById('pName').value.trim();
   const priceVal = document.getElementById('pPrice').value.trim();
   const price = parseFloat(priceVal);
+  const origRaw = (document.getElementById('pOrigPrice')?.value || '').trim();
+  const origPrice = origRaw ? parseFloat(origRaw) : null;
   const cat   = document.getElementById('pCat').value;
   if (!name) { toast('❌ Please enter product name!', 'error'); return; }
-  if (isNaN(price) || price < 0) { toast('❌ Please enter a valid price!', 'error'); return; }
+  if (isNaN(price) || price < 0) { toast('❌ Please enter a valid selling price!', 'error'); return; }
+  if (origRaw && (isNaN(origPrice) || origPrice <= price)) {
+    toast('❌ Real / MRP Price must be higher than Discount / Selling Price (or leave blank)!', 'error');
+    return;
+  }
   if (!cat) { toast('❌ Please select a category!', 'error'); return; }
   const catObj = _cats.find(c => c.slug === cat);
   
@@ -3129,7 +3185,8 @@ async function saveProd() {
     input_fields: document.getElementById('pInputFields').value.trim(),
     allow_photo_upload: document.getElementById('pPhotoUpload').checked,
     image_colors: window.pgImageColors || {},
-    tags: document.getElementById('pTags').value.trim()
+    tags: document.getElementById('pTags').value.trim(),
+    ...(origPrice && origPrice > price ? { original_price: origPrice } : {})
   };
   
   const data = {

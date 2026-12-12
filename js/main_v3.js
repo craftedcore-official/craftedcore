@@ -749,7 +749,8 @@ async function openQuickView(id) {
   document.getElementById('qvImg').src = p.image_url ? p.image_url.split(',')[0] : '/images/product_mug.jpg';
   document.getElementById('qvName').textContent = p.name;
   document.getElementById('qvDesc').textContent = p.description || '';
-  document.getElementById('qvPrice').textContent = `₹${p.price}`;
+  window.qvOriginalPrice = (typeof getProductOriginalPrice === 'function') ? getProductOriginalPrice(p, p.price) : null;
+  renderQvPrice(parseFloat(p.price) || 0);
   
   const colorWrap = document.getElementById('qvColorWrap');
   const colorsDiv = document.getElementById('qvColors');
@@ -798,12 +799,24 @@ async function openQuickView(id) {
   document.getElementById('qvModal').classList.add('open');
 }
 
+function renderQvPrice(total) {
+  const el = document.getElementById('qvPrice');
+  if (!el) return;
+  const orig = window.qvOriginalPrice;
+  if (orig && orig > total) {
+    const pct = (typeof getDiscountPercent === 'function') ? getDiscountPercent(orig, total) : Math.round(((orig - total) / orig) * 100);
+    el.innerHTML = `₹${total} <span style="font-size:0.85rem;text-decoration:line-through;color:var(--text-muted);font-weight:400;margin-left:0.35rem;">₹${orig}</span>${pct > 0 ? ` <span style="font-size:0.72rem;font-weight:800;padding:0.15rem 0.45rem;border-radius:999px;background:rgba(37,211,102,0.14);color:#25D366;border:1px solid rgba(37,211,102,0.35);margin-left:0.3rem;">${pct}% OFF</span>` : ''}`;
+  } else {
+    el.textContent = `₹${total}`;
+  }
+}
+
 function updateQvPrice() {
   let total = window.qvBasePrice || 0;
   document.querySelectorAll('#qvCusts input:checked').forEach(cb => {
     total += parseFloat(cb.getAttribute('data-price')) || 0;
   });
-  document.getElementById('qvPrice').textContent = `₹${total}`;
+  renderQvPrice(total);
 }
 
 function selColor(btn) {
@@ -2419,7 +2432,7 @@ async function handleSearchInput(val) {
         <div class="search-result-details">
           <div class="search-result-cat">${p.category_name || 'Personalized Gift'}</div>
           <div class="search-result-title">${escapeHtml(p.name)}</div>
-          <div class="search-result-price">₹${p.price} ${p.original_price ? `<span class="search-orig-price">₹${p.original_price}</span>` : ''}</div>
+          <div class="search-result-price">₹${p.price} ${(() => { const orig = (typeof getProductOriginalPrice === 'function') ? getProductOriginalPrice(p) : p.original_price; return orig ? `<span class="search-orig-price">₹${orig}</span>` : ''; })()}</div>
         </div>
       </a>
     `;
