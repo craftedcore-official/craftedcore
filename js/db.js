@@ -219,7 +219,7 @@ const SiteSettings = {
   async getAll() {
     const c = cacheGet('cc_settings_v3'); if (c) return c;
     try {
-      const d = await dbFetch('site_settings?select=*');
+      const d = await dbFetch('site_settings?key=not.like.cc_visit_%25&select=*');
       const o = {}; (d || []).forEach(r => { o[r.key] = r.value; });
       cacheSet('cc_settings_v3', o); return o;
     } catch(e) { return {}; }

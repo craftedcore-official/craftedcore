@@ -45,8 +45,20 @@
   });
 })();
 
-// ===== Meta Pixel Helper =====
+// ===== Meta Pixel & Analytics Event Helper =====
 window.ccTrackPixel = function(eventName, params, opts) {
+  try {
+    if (typeof window.ccTrackAnalyticsEvent === 'function') {
+      window.ccTrackAnalyticsEvent(eventName, params || {});
+    } else {
+      window._ccPendingAnalyticsEvents = window._ccPendingAnalyticsEvents || [];
+      window._ccPendingAnalyticsEvents.push({
+        eventName,
+        params: params || {},
+        ts: new Date().toISOString()
+      });
+    }
+  } catch (e) {}
   try {
     if (typeof window.fbq !== 'function') return;
     if (opts && opts.eventID) {
